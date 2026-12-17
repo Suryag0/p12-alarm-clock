@@ -50,7 +50,7 @@ class AlarmRepositoryImpl @Inject constructor(
 
     override suspend fun delete(id: Long) = dao.delete(id)
     override suspend fun setEnabled(id: Long, enabled: Boolean) = dao.setEnabled(id, enabled, time.nowMillis())
-    override suspend fun setSkipDay(id: Long, epochDay: Long?) = dao.setSkipDay(id, epochDay, time.nowMillis())
+    override suspend fun setSkipDay(id: Long, epochDay: Long?) = dao.setSkipDay(id, epochDay)
     override suspend fun replaceAll(alarms: List<Alarm>) = dao.replaceAll(alarms.map { it.toEntity() })
 }
 

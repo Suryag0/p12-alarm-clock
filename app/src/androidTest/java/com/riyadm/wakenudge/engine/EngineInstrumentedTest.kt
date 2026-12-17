@@ -140,6 +140,22 @@ class EngineInstrumentedTest {
         assertFalse(pending.isScheduled(TriggerKind.ALARM, id))
     }
 
+    @Test fun settingOrClearingASkipIsNotASaveAndLeavesTheEditLockInPlace() = runBlocking {
+        val id = alarms.save(alarmIn(5) { copy(repeatDaysMask = Alarm.EVERY_DAY_MASK, antiOversleep = AntiOversleepSettings(editLockMinutes = 15)) })
+        scheduler.schedule(id)
+        val savedLongAgo = time.nowMillis() - EditLockPolicy.GRACE_MS - 60_000L
+        database.openHelper.writableDatabase.execSQL("UPDATE alarms SET updatedAt = ? WHERE id = ?", arrayOf<Any>(savedLongAgo, id))
+        // A skip of a day well after the next ring, then cleared: neither write may count as a save.
+        alarms.setSkipDay(id, time.now().toLocalDate().toEpochDay() + 3)
+        assertEquals(savedLongAgo, alarms.getAlarm(id)!!.updatedAt)
+        actions.clearSkip(id)
+        val stored = alarms.getAlarm(id)!!
+        assertEquals(null, stored.skipEpochDay)
+        assertEquals("clearing a skip must not restart the grace after a save", savedLongAgo, stored.updatedAt)
+        assertTrue(actions.setEnabled(id, false) is ActionResult.Locked)
+        assertTrue(actions.delete(id) is ActionResult.Locked)
+    }
+
     @Test fun fullAlarmRoundTripsThroughRoom() = runBlocking {
         val original = alarmIn(30) {
             copy(

@@ -57,7 +57,7 @@ class LockCoverageTest {
     private val sevenAm = Instant.parse("2026-11-10T07:00:00Z").toEpochMilli()
     private val tomorrow = Instant.ofEpochMilli(sevenAm).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
 
-    /** Stamps `updatedAt` on every write, as Room does, so the grace after a save can be tested. */
+    /** Stamps `updatedAt` where Room does (a save, switching on or off; not a skip), so the grace after a save can be tested. */
     private val alarms = object : AlarmRepository {
         val inner = MemoryAlarms()
         override fun observeAlarms(): Flow<List<Alarm>> = inner.observeAlarms()
@@ -70,10 +70,7 @@ class LockCoverageTest {
             inner.setEnabled(id, enabled)
             inner.rows[id]?.let { inner.rows[id] = it.copy(updatedAt = clock.now) }
         }
-        override suspend fun setSkipDay(id: Long, epochDay: Long?) {
-            inner.setSkipDay(id, epochDay)
-            inner.rows[id]?.let { inner.rows[id] = it.copy(updatedAt = clock.now) }
-        }
+        override suspend fun setSkipDay(id: Long, epochDay: Long?) = inner.setSkipDay(id, epochDay)
         override suspend fun replaceAll(alarms: List<Alarm>) = inner.replaceAll(alarms)
     }
 
@@ -189,6 +186,25 @@ class LockCoverageTest {
         assertTrue(actions.setEnabled(a.id, true) is ActionResult.Done)
         actions.clearSkip(a.id)
         assertNotNull("no write happened, so the lock stands", actions.lockOf(a))
+    }
+
+    @Test fun `clearing a skip inside the window does not open the grace`() = runBlocking {
+        // Skipped while it was still allowed; the skipped ring has passed and the next one is 7 and a half hours away.
+        val today = Instant.ofEpochMilli(clock.now).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+        val a = hard().copy(skipEpochDay = today).also { alarms.inner.rows[it.id] = it }
+        assertNotNull(actions.lockOf(a))
+        actions.clearSkip(a.id)
+        assertNull("the skip is gone", alarms.getAlarm(a.id)!!.skipEpochDay)
+        assertNotNull("a skip is not an edit: the lock stands", actions.lockOf(a))
+        assertTrue(actions.setEnabled(a.id, false) is ActionResult.Locked)
+        assertTrue(actions.delete(a.id) is ActionResult.Locked)
+    }
+
+    @Test fun `switching on an alarm that carries a skip does not open the grace`() = runBlocking {
+        val a = hard().copy(skipEpochDay = tomorrow - 1).also { alarms.inner.rows[it.id] = it }
+        assertTrue(actions.setEnabled(a.id, true) is ActionResult.Done)
+        assertNull(alarms.getAlarm(a.id)!!.skipEpochDay)
+        assertNotNull("it was on already; dropping its skip is not a save", actions.lockOf(a))
     }
 
     @Test fun `the window overrides with proof, outside a ring`() = runBlocking {

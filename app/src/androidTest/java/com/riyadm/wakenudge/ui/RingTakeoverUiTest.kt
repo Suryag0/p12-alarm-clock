@@ -5,8 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.riyadm.wakenudge.domain.model.Alarm
 import com.riyadm.wakenudge.domain.model.AppSettings
@@ -18,6 +20,7 @@ import com.riyadm.wakenudge.engine.RingKind
 import com.riyadm.wakenudge.engine.RingPhase
 import com.riyadm.wakenudge.engine.RingSession
 import com.riyadm.wakenudge.missions.MissionHost
+import com.riyadm.wakenudge.ui.ring.HoldButton
 import com.riyadm.wakenudge.ui.ring.RingActions
 import com.riyadm.wakenudge.ui.ring.RingMissionContent
 import com.riyadm.wakenudge.ui.ring.RingScreen
@@ -117,6 +120,28 @@ class RingTakeoverUiTest {
         compose.onNodeWithText("Second").assertIsDisplayed()
         compose.onNodeWithText("Solve to dismiss").assertIsDisplayed()
         assertEquals(0, dismissed.get())
+    }
+
+    @Test fun aHoldActsForWhatTheButtonIsDrawnForNowNotWhatItWasFirstDrawnFor() {
+        var drawnFor by mutableStateOf("first")
+        val completed = mutableListOf<String>()
+        compose.setContent {
+            WakeNudgeTheme {
+                val now = drawnFor
+                HoldButton(label = "Hold 1 s to dismiss", holdSeconds = 1, actionDescription = "Dismiss alarm", onComplete = { completed += now })
+            }
+        }
+        compose.runOnUiThread { drawnFor = "second" }
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithContentDescription("Dismiss alarm").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithContentDescription("Dismiss alarm").performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        assertEquals("the hold completed for the composition it was first set up in", listOf("second"), completed)
     }
 
     @Test fun aChainOfNoMissionsNeverReportsItselfDone() {

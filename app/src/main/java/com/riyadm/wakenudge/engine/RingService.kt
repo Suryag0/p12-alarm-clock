@@ -296,7 +296,10 @@ class RingService : Service() {
      * change of its own.
      */
     private fun applyQuiet(s: RingSession, now: Long) {
-        val paused = (s.pausedAt(now) && s.pauseSilences) || runCatching { calls.keepsQuiet(s.startedAt * 31 + s.alarm.id) }.getOrDefault(false)
+        val byCall = runCatching { calls.keepsQuiet(CallPause.keyOf(s.eventId, s.startedAt, s.alarm.id)) }.getOrDefault(false)
+        // The controller has to know: a ring nobody can hear must not run out, and its timeout starts again after the call.
+        guard("telling the controller about a call") { controller.noteCallQuiet(RingTarget.of(s), byCall) }
+        val paused = (s.pausedAt(now) && s.pauseSilences) || byCall
         guard("silencing") { audio.setSilenced(paused || s.silencedUntil > now) }
         if (paused == quiet) return
         quiet = paused

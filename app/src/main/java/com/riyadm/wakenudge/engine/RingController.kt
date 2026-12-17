@@ -108,6 +108,9 @@ class RingController @Inject constructor(
     /** On the elapsed clock; when the sentinel was last pushed forward. */
     @Volatile private var sentinelArmedAt = 0L
 
+    /** The ring a call is keeping quiet right now, as the ring service last reported it; null when none. */
+    @Volatile private var quietForCall: RingTarget? = null
+
     // ---- triggers (from AlarmManager) ----------------------------------------------------------------------
 
     suspend fun onAlarmFired(alarmId: Long, scheduledAt: Long): RingRequest? = mutex.withLock {
@@ -712,6 +715,27 @@ class RingController @Inject constructor(
         if (advanced) store.current?.let(::rememberRing)
     }
 
+    /**
+     * The ring service says whether a call is keeping the ring [target] quiet (see [CallWatcher]). A ring that is quiet for a
+     * call has not been heard, so it does not run out and is not counted as ignored; when the call ends its timeout starts
+     * afresh, as after an Emergency pause. Without this an alarm could time out in silence during a call, and its backups
+     * after it, and never make a sound. Cheap to call every second: it writes only when something changed.
+     */
+    fun noteCallQuiet(target: RingTarget, quiet: Boolean) {
+        val was = quietForCall
+        if (quiet) {
+            if (was != target) quietForCall = target
+            return
+        }
+        if (was == null) return
+        quietForCall = null
+        if (was != target) return
+        val now = time.elapsedMillis()
+        store.update { s -> if (target.matches(s)) s.copy(lastInteractionAt = now) else s }
+    }
+
+    private fun quietForCall(s: RingSession): Boolean = quietForCall?.matches(s) == true
+
     /** Called about once a second by the service while a session is active. */
     suspend fun tick() {
         val s = store.current ?: return
@@ -735,13 +759,16 @@ class RingController @Inject constructor(
             }
             return
         }
-        if (!s.intensified && s.alarm.volume.escalateWhenIgnored && !s.isTimer &&
+        // Quiet for a call, nobody has heard this ring: it is neither being ignored nor running out. The sentinel still moves.
+        val heard = !quietForCall(s)
+        if (heard && !s.intensified && s.alarm.volume.escalateWhenIgnored && !s.isTimer &&
             now - s.lastInteractionAt >= RingIds.INACTIVITY_ESCALATION_MS
         ) {
             store.update { it.copy(intensified = true) }
             diagnostics.info("Ring", "alarm ${s.alarm.id} ignored for 40 s: intensifying")
         }
         if (needsSentinel(s) && now - sentinelArmedAt >= RingIds.SENTINEL_REFRESH_MS) armSentinel(RingIds.SENTINEL_MS)
+        if (!heard) return
         val timeout = timeoutOf(s) ?: return
         if (now - s.lastInteractionAt >= timeout) onRingTimeout(s)
     }
@@ -982,6 +1009,8 @@ class RingController @Inject constructor(
     private suspend fun onRingTimeout(seen: RingSession) = mutex.withLock {
         val s = store.current ?: return@withLock
         if (!RingTarget.of(seen).matches(s) || refused(s, RingCommand.Timeout, RingProof.None)) return@withLock
+        // A call began between the tick's look and this one.
+        if (quietForCall(s)) return@withLock
         val now = time.nowMillis()
         val timeout = timeoutOf(s) ?: return@withLock
         if (time.elapsedMillis() - s.lastInteractionAt < timeout) return@withLock
@@ -1109,11 +1138,14 @@ class RingController @Inject constructor(
      */
     private fun releaseSession(s: RingSession) {
         snapshots.remove(s.alarm.id)
+        if (quietForCall(s)) quietForCall = null
         notifier.cancelRing()
     }
 
     private fun finishSession(s: RingSession) {
         snapshots.remove(s.alarm.id)
+        // A later ring with the same ids (a test alarm, a timer started again) must not start out as "quiet for a call".
+        if (quietForCall(s)) quietForCall = null
         synchronized(recordLock) {
             store.set(null)
             // Only a real ring has a record. A timer or a sunrise glow ending says nothing about a ring left behind.

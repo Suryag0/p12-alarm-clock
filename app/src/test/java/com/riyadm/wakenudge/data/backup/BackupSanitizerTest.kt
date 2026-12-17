@@ -7,6 +7,7 @@ import com.riyadm.wakenudge.domain.model.AlarmEvent
 import com.riyadm.wakenudge.domain.model.AlarmGroup
 import com.riyadm.wakenudge.domain.model.AlarmOutcome
 import com.riyadm.wakenudge.domain.model.AntiOversleepSettings
+import com.riyadm.wakenudge.domain.model.Hardness
 import com.riyadm.wakenudge.domain.model.SoundMode
 import com.riyadm.wakenudge.domain.model.SoundSettings
 import com.riyadm.wakenudge.domain.model.SoundSource
@@ -235,6 +236,24 @@ class BackupSanitizerTest {
         val cleaned = sanitize(BackupFile(settings = settings)).file.settings.defaults.antiOversleep
         assertEquals(3, cleaned.wayOutCount)
         assertEquals(5, cleaned.muteSeconds)
+    }
+
+    @Test fun `the default level for new alarms survives a restore`() {
+        for (level in listOf(Hardness.EASY, Hardness.NORMAL, Hardness.HARD, Hardness.NO_MERCY)) {
+            val settings = Sample.settings.copy(defaults = Sample.settings.defaults.copy(level = level))
+            val result = sanitize(Sample.file.copy(settings = settings))
+            assertEquals(level, result.file.settings.defaults.level)
+            assertEquals("everything else in the defaults is as it was", settings.defaults, result.file.settings.defaults)
+            assertTrue(result.warnings.toString(), result.warnings.isEmpty())
+        }
+    }
+
+    @Test fun `a default level that is not a level restores as Normal`() {
+        // The defaults are never Custom in the app; only an edited file can say so.
+        val settings = Sample.settings.copy(defaults = Sample.settings.defaults.copy(level = Hardness.CUSTOM))
+        val result = sanitize(Sample.file.copy(settings = settings))
+        assertEquals(Hardness.NORMAL, result.file.settings.defaults.level)
+        assertTrue(result.warnings.any { it.message == R.plurals.backup_warn_clamped })
     }
 
     @Test fun `removing the way out is never brought along by a restore, and the user is told`() {

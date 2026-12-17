@@ -8,7 +8,8 @@ import com.riyadm.wakenudge.domain.model.AlarmGroup
 import com.riyadm.wakenudge.domain.model.AppPackages
 import com.riyadm.wakenudge.domain.model.RingBackgrounds
 import com.riyadm.wakenudge.domain.model.AlarmOutcome
-import com.riyadm.wakenudge.domain.model.AlarmDefaults
+import com.riyadm.wakenudge.domain.model.Hardness
+import com.riyadm.wakenudge.domain.model.HardnessPresets
 import com.riyadm.wakenudge.domain.model.AntiOversleepSettings
 import com.riyadm.wakenudge.domain.model.AppSettings
 import com.riyadm.wakenudge.domain.model.BedtimeSettings
@@ -378,12 +379,15 @@ object BackupSanitizer {
                 vacation = if (brokenResume) VacationMode() else VacationMode(s.vacation.enabled, resume),
                 calendarExceptions = s.calendarExceptions.copy(calendarIds = s.calendarExceptions.calendarIds.take(MAX_CALENDARS).toSet()),
                 bedtime = bedtime(s.bedtime),
-                defaults = AlarmDefaults(
+                // A copy, so a field added to the defaults later is carried over instead of silently reset.
+                defaults = s.defaults.copy(
                     sound = sound(s.defaults.sound),
                     volume = volume(s.defaults.volume),
                     vibration = vibration(s.defaults.vibration),
                     snooze = snooze(s.defaults.snooze),
                     antiOversleep = antiOversleep(s.defaults.antiOversleep),
+                    // New alarms are never made as Custom: that names no level.
+                    level = s.defaults.level.takeIf { it in HardnessPresets.levels } ?: Hardness.NORMAL.also { clamped++ },
                 ),
                 headphoneCapPercent = int(s.headphoneCapPercent, 10..100),
                 upcomingNoticeMinutes = int(s.upcomingNoticeMinutes, 0..720),

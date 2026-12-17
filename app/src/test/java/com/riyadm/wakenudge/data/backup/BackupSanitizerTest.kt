@@ -8,6 +8,9 @@ import com.riyadm.wakenudge.domain.model.AlarmGroup
 import com.riyadm.wakenudge.domain.model.AlarmOutcome
 import com.riyadm.wakenudge.domain.model.AntiOversleepSettings
 import com.riyadm.wakenudge.domain.model.Hardness
+import com.riyadm.wakenudge.domain.habits.Habit
+import com.riyadm.wakenudge.domain.habits.HabitBackup
+import com.riyadm.wakenudge.domain.habits.HabitCheckIn
 import com.riyadm.wakenudge.domain.model.SoundMode
 import com.riyadm.wakenudge.domain.model.SoundSettings
 import com.riyadm.wakenudge.domain.model.SoundSource
@@ -254,6 +257,50 @@ class BackupSanitizerTest {
         val result = sanitize(Sample.file.copy(settings = settings))
         assertEquals(Hardness.NORMAL, result.file.settings.defaults.level)
         assertTrue(result.warnings.any { it.message == R.plurals.backup_warn_clamped })
+    }
+
+    @Test fun `an id too large for the database is renumbered, for alarms, groups and habits`() {
+        // SQLite refuses every later insert into an AUTOINCREMENT table once it has held the largest id, even after that
+        // row is deleted: no new alarm, group or habit could ever be saved again.
+        val huge = Long.MAX_VALUE
+        val created = 20_000L
+        val file = BackupFile(
+            alarms = listOf(Alarm(id = 3, hour = 1), Alarm(id = huge, hour = 2), Alarm(id = BackupSanitizer.MAX_ID + 1, hour = 3)),
+            groups = listOf(AlarmGroup(id = huge, name = "Work"), AlarmGroup(id = 2, name = "Home")),
+            habits = HabitBackup(
+                habits = listOf(Habit(id = huge, name = "Read", createdEpochDay = created), Habit(id = 5, name = "Walk", createdEpochDay = created)),
+                checkIns = listOf(HabitCheckIn(huge, created), HabitCheckIn(5, created + 1)),
+            ),
+        )
+        val result = sanitize(file)
+        val out = result.file
+
+        assertEquals(listOf(1, 2, 3), out.alarms.map { it.hour })
+        assertEquals(listOf(3L, 4L, 5L), out.alarms.map { it.id })
+        assertEquals(listOf("Work", "Home"), out.groups.map { it.name })
+        assertEquals(listOf(3L, 2L), out.groups.map { it.id })
+        val habits = out.habits!!
+        assertEquals(listOf(6L, 5L), habits.habits.map { it.id })
+        assertEquals("the check-in follows its habit to the new id", listOf(HabitCheckIn(6, created), HabitCheckIn(5, created + 1)), habits.checkIns)
+
+        val renumbered = result.warnings.first { it.message == R.plurals.backup_warn_renumbered }
+        assertEquals(4, renumbered.count)
+        assertEquals("sanitising again changes nothing more", out, sanitize(out).file)
+    }
+
+    @Test fun `the largest id the app accepts is kept, and a fresh id stays in range beside it`() {
+        val top = BackupSanitizer.MAX_ID
+        val out = sanitize(BackupFile(alarms = listOf(Alarm(id = top, hour = 1), Alarm(id = 1, hour = 2), Alarm(id = top, hour = 3), Alarm(id = 0, hour = 4)))).file.alarms
+        assertEquals(listOf(top, 1L, 2L, 3L), out.map { it.id })
+        assertEquals(listOf(1, 2, 3, 4), out.map { it.hour })
+    }
+
+    @Test fun `a history row with an id too large for the database gets a new one`() {
+        fun event(id: Long, at: Long) = AlarmEvent(id = id, alarmId = 1, label = "", scheduledAt = at, firedAt = at, outcome = AlarmOutcome.DISMISSED)
+        val kept = sanitize(BackupFile(history = listOf(event(Long.MAX_VALUE, 1), event(7, 2), event(BackupSanitizer.MAX_ID + 1, 3), event(BackupSanitizer.MAX_ID, 4)))).file.history!!
+        // 0 lets the database give the row its own id.
+        assertEquals(listOf(0L, 7L, 0L, BackupSanitizer.MAX_ID), kept.map { it.id })
+        assertEquals(listOf(1L, 2L, 3L, 4L), kept.map { it.firedAt })
     }
 
     @Test fun `removing the way out is never brought along by a restore, and the user is told`() {

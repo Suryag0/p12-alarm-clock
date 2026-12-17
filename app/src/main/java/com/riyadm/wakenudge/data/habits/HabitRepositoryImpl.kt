@@ -37,7 +37,8 @@ class HabitRepositoryImpl @Inject constructor(
             daysMask = habit.daysMask.takeIf { it and Habit.EVERY_DAY_MASK != 0 } ?: Habit.EVERY_DAY_MASK,
             sortOrder = if (habit.id == 0L) dao.nextSortOrder() else habit.sortOrder,
         )
-        dao.upsert(HabitEntity.fromModel(ready))
+        // -1 means the habit was already there and was updated in place, check-ins untouched.
+        dao.upsert(HabitEntity.fromModel(ready)).takeIf { it != UPDATED } ?: ready.id
     }
 
     override suspend fun delete(id: Long) = dao.delete(id)
@@ -50,7 +51,7 @@ class HabitRepositoryImpl @Inject constructor(
         val reordered = habits.toMutableList()
         val moved = reordered.removeAt(index)
         reordered.add(other, moved)
-        reordered.forEachIndexed { order, habit -> dao.upsert(habit.copy(sortOrder = order)) }
+        dao.updateAll(reordered.mapIndexed { order, habit -> habit.copy(sortOrder = order) })
     }
 
     override suspend fun setDone(id: Long, date: LocalDate, done: Boolean, today: LocalDate): Boolean {
@@ -65,4 +66,8 @@ class HabitRepositoryImpl @Inject constructor(
         backup.habits.map(HabitEntity::fromModel),
         backup.checkIns.map(HabitCheckInEntity::fromModel),
     )
+
+    private companion object {
+        const val UPDATED = -1L
+    }
 }

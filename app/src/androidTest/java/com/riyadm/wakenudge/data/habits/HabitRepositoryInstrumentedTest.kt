@@ -51,6 +51,52 @@ class HabitRepositoryInstrumentedTest {
     }
 
     @Test
+    fun editingAHabitKeepsItsCheckIns() = runBlocking {
+        val today = LocalDate.of(2026, 11, 24)
+        val created = today.minusDays(10).toEpochDay()
+        val id = requireNotNull(repository.save(Habit(name = "Read", createdEpochDay = created)))
+        assertTrue(repository.setDone(id, today.minusDays(1), true, today))
+        assertTrue(repository.setDone(id, today, true, today))
+        val checkIns = setOf(HabitCheckIn(id, today.minusDays(1).toEpochDay()), HabitCheckIn(id, today.toEpochDay()))
+
+        val edited = requireNotNull(repository.habit(id)).copy(name = "Read a chapter", reminderMinutes = 21 * 60, colorIndex = 3)
+        assertEquals("an edit keeps the habit's id", id, repository.save(edited))
+
+        val data = repository.data()
+        assertEquals(listOf(edited), data.habits)
+        assertEquals(checkIns, data.checkIns)
+    }
+
+    @Test
+    fun reorderingKeepsEveryHabitsCheckIns() = runBlocking {
+        val today = LocalDate.of(2026, 11, 24)
+        val created = today.minusDays(10).toEpochDay()
+        val first = requireNotNull(repository.save(Habit(name = "First", createdEpochDay = created)))
+        val second = requireNotNull(repository.save(Habit(name = "Second", createdEpochDay = created)))
+        val third = requireNotNull(repository.save(Habit(name = "Third", createdEpochDay = created)))
+        for (id in listOf(first, second, third)) assertTrue(repository.setDone(id, today, true, today))
+        val checkIns = listOf(first, second, third).mapTo(hashSetOf()) { HabitCheckIn(it, today.toEpochDay()) }
+
+        repository.move(third, upwards = true)
+        repository.move(first, upwards = false)
+
+        val data = repository.data()
+        assertEquals(listOf(third, first, second), data.habits.map { it.id })
+        assertEquals(listOf(0, 1, 2), data.habits.map { it.sortOrder })
+        assertEquals(checkIns, data.checkIns)
+    }
+
+    @Test
+    fun savingAHabitThatWasDeletedMeanwhilePutsItBackUnderItsId() = runBlocking {
+        val id = requireNotNull(repository.save(Habit(name = "Read")))
+        val open = requireNotNull(repository.habit(id))
+        repository.delete(id)
+
+        assertEquals(id, repository.save(open.copy(name = "Read again")))
+        assertEquals(listOf("Read again"), repository.data().habits.map { it.name })
+    }
+
+    @Test
     fun reorderAndReplaceRoundTripThroughRoom() = runBlocking {
         val first = requireNotNull(repository.save(Habit(name = "First")))
         val second = requireNotNull(repository.save(Habit(name = "Second")))

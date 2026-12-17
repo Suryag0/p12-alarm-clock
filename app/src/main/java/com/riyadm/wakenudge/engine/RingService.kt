@@ -96,6 +96,9 @@ class RingService : Service() {
     /** Whether the ring is quiet for an Emergency pause or a call: no sound and no vibration, but it is still on. */
     private var quiet = false
 
+    /** Whether the ring makes no sound right now ([RingSilence.silenced]); the voice announcement says nothing while it is. */
+    private var soundOff = false
+
     /** Foreground types the system refused this service; one that said no is not asked again on every notification. */
     private val refusedTypes = mutableSetOf<Int>()
 
@@ -299,8 +302,15 @@ class RingService : Service() {
         val byCall = runCatching { calls.keepsQuiet(CallPause.keyOf(s.eventId, s.startedAt, s.alarm.id)) }.getOrDefault(false)
         // The controller has to know: a ring nobody can hear must not run out, and its timeout starts again after the call.
         guard("telling the controller about a call") { controller.noteCallQuiet(RingTarget.of(s), byCall) }
-        val paused = (s.pausedAt(now) && s.pauseSilences) || byCall
-        guard("silencing") { audio.setSilenced(paused || s.silencedUntil > now) }
+        val paused = RingSilence.paused(s, now, byCall)
+        val silenced = RingSilence.silenced(s, now, byCall)
+        guard("silencing") { audio.setSilenced(silenced) }
+        if (silenced != soundOff) {
+            soundOff = silenced
+            // Text-to-speech plays on the alarm stream at the stream's volume, which silencing the player does not touch:
+            // what is being said is cut off here, and the announcement loop says nothing more until the sound is back.
+            if (silenced) guard("silencing the voice") { hushVoice() }
+        }
         if (paused == quiet) return
         quiet = paused
         guard("vibration") {
@@ -341,20 +351,33 @@ class RingService : Service() {
         store.current.let { it != null && it.alarm.id == s.alarm.id && it.eventId == s.eventId }
 
     private fun startVoice(s: RingSession) {
-        voice = VoiceAnnouncer(
-            context = this,
-            onSpeaking = { speaking -> audio.setDucked(speaking) },
-            onProblem = { diagnostics.warn("Voice", it) },
-        )
+        voice = newAnnouncer()
         voiceJob = scope.launch {
             val appSettings = settings.current()
             val is24 = TimeText.is24Hour(this@RingService, appSettings.timeFormat)
-            delay(VOICE_FIRST_DELAY_MS)
-            while (isActive) {
-                voice?.speak(announcementFor(s, is24))
-                delay(s.alarm.voice.repeatSeconds.coerceAtLeast(10) * 1_000L)
-            }
+            AnnouncementLoop(
+                firstDelayMs = VOICE_FIRST_DELAY_MS,
+                repeatMs = s.alarm.voice.repeatSeconds.coerceAtLeast(10) * 1_000L,
+                // Kept up to date by applyQuiet, on every change of the ring and once a second.
+                quiet = { soundOff },
+            ) {
+                // The engine was let go when the ring last went quiet (hushVoice); it comes back with the first word after.
+                val announcer = voice ?: newAnnouncer().also { voice = it }
+                announcer.speak(announcementFor(s, is24))
+            }.run()
         }
+    }
+
+    private fun newAnnouncer() = VoiceAnnouncer(
+        context = this,
+        onSpeaking = { speaking -> audio.setDucked(speaking) },
+        onProblem = { diagnostics.warn("Voice", it) },
+    )
+
+    /** Stops what is being said. The announcer has no way to stop one utterance, so it is shut down and made again when needed. */
+    private fun hushVoice() {
+        voice?.shutdown()
+        voice = null
     }
 
     private fun announcementFor(s: RingSession, is24: Boolean): String {
@@ -506,6 +529,7 @@ class RingService : Service() {
         ringingStarted = false
         lastIntensified = false
         quiet = false
+        soundOff = false
     }
 
     private fun shutdown() {

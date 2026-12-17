@@ -692,9 +692,16 @@ class RingController @Inject constructor(
         store.update { s -> calmed(s, now).let { if (now - it.lastProgressAt < 1_000) it else it.copy(lastProgressAt = now) } }
     }
 
+    /**
+     * At most one new session a second while nothing but the time of the last touch would change. A backup ring, or one back
+     * from a restart, stays at full strength however it is touched, and used to be written anew on every call: in a shake
+     * or squat mission that is every accelerometer sample, some fifty a second, each waking everything that watches the
+     * ring. A touch that calms an escalated ring is still written at once.
+     */
     private fun calmed(s: RingSession, now: Long): RingSession {
-        if (now - s.lastInteractionAt < 1_000 && !s.intensified) return s
-        return s.copy(lastInteractionAt = now, intensified = s.kind == RingKind.BACKUP || s.resumes > 0)
+        val staysLoud = s.kind == RingKind.BACKUP || s.resumes > 0
+        if (now - s.lastInteractionAt < 1_000 && s.intensified == staysLoud) return s
+        return s.copy(lastInteractionAt = now, intensified = staysLoud)
     }
 
     /** A volume key set to silence the alarm for a moment. It spends the same budget as the mute in a mission. */

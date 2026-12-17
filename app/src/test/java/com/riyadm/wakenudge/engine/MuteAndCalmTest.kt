@@ -140,4 +140,55 @@ class MuteAndCalmTest {
         controller.noteInteraction()
         assertFalse(store.current!!.intensified)
     }
+
+    // ---- a ring that stays loud does not rewrite itself on every touch ------------------------------------------------
+
+    /** Counts, by identity, every session value the store holds along the way: each new one wakes everything that watches the ring. */
+    private fun shake(samples: Int, everyMs: Long, note: () -> Unit, seen: java.util.IdentityHashMap<RingSession, Unit>) = repeat(samples) {
+        clock.now += everyMs
+        note()
+        seen[store.current!!] = Unit
+    }
+
+    private suspend fun backupRing(): RingSession {
+        val a = alarm(AntiOversleepSettings(ringTimeoutMinutes = 0, backupEnabled = false), missions = listOf(MissionConfig(MissionType.SHAKE)))
+        val first = ring(a)
+        // The backup takes over the ring that is on: it stays at full strength however much it is touched.
+        val backup = controller.begin(RingRequest(a.id, first.eventId, first.scheduledAt, RingKind.BACKUP))!!
+        assertTrue(backup.intensified)
+        return backup
+    }
+
+    @Test fun `a backup ring in a shake mission writes its session about once a second, not on every sensor sample`() = runBlocking {
+        backupRing()
+        clock.now += 5_000
+        val seen = java.util.IdentityHashMap<RingSession, Unit>()
+        // Ten seconds of accelerometer samples at 50 Hz, each one reported as progress and as a touch.
+        shake(samples = 500, everyMs = 20, note = { controller.noteProgress(); controller.noteInteraction() }, seen = seen)
+        assertTrue("wrote ${seen.size} sessions in 10 s", seen.size <= 12)
+        assertTrue("it stays at full strength", store.current!!.intensified)
+        assertTrue("and the last touch is still noted to within a second", clock.elapsedMillis() - store.current!!.lastInteractionAt < 1_000)
+    }
+
+    @Test fun `a ring back from a restart is not rewritten on every touch either`() = runBlocking {
+        val a = alarm(hard.copy(calmOnlyOnProgress = false))
+        ring(a)
+        store.update { it.copy(resumes = 1, intensified = true) }
+        clock.now += 5_000
+        val seen = java.util.IdentityHashMap<RingSession, Unit>()
+        shake(samples = 250, everyMs = 20, note = { controller.noteInteraction() }, seen = seen)
+        assertTrue("wrote ${seen.size} sessions in 5 s", seen.size <= 7)
+        assertTrue(store.current!!.intensified)
+    }
+
+    @Test fun `an escalated ring is still calmed by the first touch, at once`() = runBlocking {
+        val a = alarm(AntiOversleepSettings(ringTimeoutMinutes = 0, backupEnabled = false))
+        ring(a)
+        seconds(41)
+        assertTrue(store.current!!.intensified)
+        // A touch a moment after another one: the rate limit must not hold the calming back.
+        store.update { it.copy(lastInteractionAt = clock.elapsedMillis() - 100) }
+        controller.noteInteraction()
+        assertFalse(store.current!!.intensified)
+    }
 }

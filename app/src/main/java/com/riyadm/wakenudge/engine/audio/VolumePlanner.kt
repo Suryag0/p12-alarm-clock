@@ -102,6 +102,38 @@ object VolumePlanner {
         return percentToIndex(percent, streamMax)
     }
 
+    /**
+     * Where the alarm stream goes when an escalated ring is calmed and [plan] has no level to give ("use system volume"
+     * leaves the stream alone, but escalation did not: it raised it to the top). It goes back to what a ring that was
+     * never escalated would have on this route: [originalIndex], the level the route had before the ring touched it, or
+     * what [plan] makes of that level (an audible one for a muted phone, the hearing cap on a headset), and never under
+     * [floorIndex], which the ring holds anyway. Never silence. Null when there is nothing to undo: nothing was saved for
+     * the route, or the alarm does not get louder when ignored.
+     */
+    fun calmedIndex(
+        volume: VolumeSettings,
+        streamMax: Int,
+        originalIndex: Int?,
+        floorIndex: Int?,
+        headsetRoute: Boolean,
+        hearingCapEnabled: Boolean,
+        capPercent: Int,
+    ): Int? {
+        if (originalIndex == null || !volume.escalateWhenIgnored || streamMax <= 0) return null
+        val planned = plan(volume, streamMax, originalIndex, headsetRoute, hearingCapEnabled, capPercent, escalated = false, sourceLufs = null).streamIndex
+        return maxOf(planned ?: originalIndex, floorIndex ?: 0).coerceIn(1, streamMax)
+    }
+
+    /**
+     * The level to put back at the end for a route first used in the middle of a ring (headphones plugged in, or pulled).
+     * [liveIndex] is what the alarm stream reports on the new route. If that is exactly what the ring itself last set
+     * ([lastSetIndex]), the level did not change with the route: it is the ring's own level, not the user's, and what was
+     * saved for the route before ([otherRouteOriginal]) is the level to go back to. A route that brings a level of its
+     * own keeps that. Taking the ring's level for the user's left the alarm volume at the ring's level for good.
+     */
+    fun originalForNewRoute(liveIndex: Int, lastSetIndex: Int?, otherRouteOriginal: Int?): Int =
+        if (otherRouteOriginal != null && lastSetIndex != null && liveIndex == lastSetIndex) otherRouteOriginal else liveIndex
+
     fun percentToIndex(percent: Int, streamMax: Int): Int =
         ceil(streamMax * percent.coerceIn(0, 100) / 100.0).roundToInt().coerceIn(1, streamMax.coerceAtLeast(1))
 

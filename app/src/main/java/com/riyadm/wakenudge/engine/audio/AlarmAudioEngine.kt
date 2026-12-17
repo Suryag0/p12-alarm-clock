@@ -98,6 +98,9 @@ class AlarmAudioEngine @Inject constructor(
     /** The alarm-stream index each route had before the engine touched it (true = headset), for an exact restore. */
     private val originalIndexByRoute = HashMap<Boolean, Int>()
 
+    /** The alarm-stream index this ring last set, or null when it has set none: how a level of its own making is told from the user's. */
+    private var lastSetIndex: Int? = null
+
     private class Config(val alarm: Alarm, val settings: AppSettings, val kind: RingKind)
 
     private enum class PlayResult { PLAYING, FAILED, ABORTED }
@@ -133,6 +136,7 @@ class AlarmAudioEngine @Inject constructor(
         lastNote = null
         switching = false
         layerFailures = 0
+        lastSetIndex = null
         recoveries.reset()
         headsetConnectedNow = safely("route probe", false) { route.headsetConnected() }
 
@@ -169,7 +173,7 @@ class AlarmAudioEngine @Inject constructor(
     fun setIntensified(on: Boolean) {
         if (config == null || intensified == on) return
         intensified = on
-        safely("volume plan", Unit) { applyVolumePlan() }
+        safely("volume plan", Unit) { applyVolumePlan(calmed = !on) }
         if (on) safely("escalation layer", Unit) { startLayer() } else stopLayer()
         applyPlayerVolume()
     }
@@ -204,6 +208,7 @@ class AlarmAudioEngine @Inject constructor(
         abandonFocus()
         if (config != null) restoreSystemVolume()
         originalIndexByRoute.clear()
+        lastSetIndex = null
         config = null
         activeSound = null
         intensified = false
@@ -543,7 +548,8 @@ class AlarmAudioEngine @Inject constructor(
 
     // ---- volume --------------------------------------------------------------------------------------------
 
-    private fun applyVolumePlan() {
+    /** [calmed]: the ring was escalated until just now, so a stream that escalation raised goes back ([VolumePlanner.calmedIndex]). */
+    private fun applyVolumePlan(calmed: Boolean = false) {
         val cfg = config ?: return
         val streamMax = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
         val bundledLufs = activeSound?.bundledId?.let { BundledTones.byId(it)?.lufs }
@@ -560,21 +566,37 @@ class AlarmAudioEngine @Inject constructor(
         if (plan.cappedForHearing) {
             lastNote = "Volume limited for headphones (hearing safety)"
         }
-        plan.streamIndex?.let { index ->
+        val calmedIndex = if (calmed && plan.streamIndex == null) {
+            val floor = VolumePlanner.floorIndex(
+                cfg.alarm.volume, cfg.alarm.antiOversleep.volumeFloorPercent, streamMax, headsetRouted, cfg.settings.hearingSafetyCap, cfg.settings.headphoneCapPercent,
+            )
+            VolumePlanner.calmedIndex(
+                cfg.alarm.volume, streamMax, originalIndexByRoute[headsetRouted], floor, headsetRouted, cfg.settings.hearingSafetyCap, cfg.settings.headphoneCapPercent,
+            )
+        } else {
+            null
+        }
+        (plan.streamIndex ?: calmedIndex)?.let { index ->
             val current = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
             // Saved by a session that was killed before it could put it back: that is the user's level, not the current one.
             val savedByKilledSession = runtime.savedAlarmVolume.takeIf { it >= 0 && originalIndexByRoute.isEmpty() }
             if (runtime.savedAlarmVolume < 0) runtime.savedAlarmVolume = current
-            originalIndexByRoute.getOrPut(headsetRouted) { savedByKilledSession ?: current }
+            // A route that joined mid-ring and still reports the level this ring set has no level of its own to save.
+            originalIndexByRoute.getOrPut(headsetRouted) {
+                savedByKilledSession ?: VolumePlanner.originalForNewRoute(current, lastSetIndex, originalIndexByRoute[!headsetRouted])
+            }
             val wanted = index.coerceAtMost(streamMax)
             if (current != wanted) {
                 runCatching { audioManager.setStreamVolume(AudioManager.STREAM_ALARM, wanted, 0) }
                     .onSuccess {
                         diagnostics.info("Audio", "alarm volume $current -> $wanted of $streamMax (original ${runtime.savedAlarmVolume} saved)")
                         val after = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+                        lastSetIndex = after
                         if (after == 0) noteProblem("the alarm volume is stuck at 0 and could not be raised")
                     }
                     .onFailure { diagnostics.warn("Audio", "setStreamVolume refused: ${it.message}") }
+            } else {
+                lastSetIndex = wanted
             }
         }
         runCatching {
@@ -605,7 +627,10 @@ class AlarmAudioEngine @Inject constructor(
         if (runtime.savedAlarmVolume < 0) runtime.savedAlarmVolume = current
         originalIndexByRoute.getOrPut(headsetRouted) { runtime.savedAlarmVolume }
         runCatching { audioManager.setStreamVolume(AudioManager.STREAM_ALARM, floor, 0) }
-            .onSuccess { diagnostics.info("Audio", "alarm volume turned down to $current; back to $floor of $streamMax") }
+            .onSuccess {
+                lastSetIndex = floor
+                diagnostics.info("Audio", "alarm volume turned down to $current; back to $floor of $streamMax")
+            }
             .onFailure { diagnostics.warn("Audio", "could not hold the alarm volume: ${it.message}") }
     }
 

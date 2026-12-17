@@ -14,6 +14,7 @@ import com.riyadm.wakenudge.engine.policy.RingCommand.MissionMute
 import com.riyadm.wakenudge.engine.policy.RingCommand.Snooze
 import com.riyadm.wakenudge.engine.policy.RingCommand.Timeout
 import com.riyadm.wakenudge.engine.policy.RingCommand.WayOutDone
+import com.riyadm.wakenudge.engine.policy.DenyReason
 import com.riyadm.wakenudge.engine.policy.RingDecision
 import com.riyadm.wakenudge.engine.policy.RingPolicy
 import com.riyadm.wakenudge.engine.policy.RingProof
@@ -49,6 +50,9 @@ class RingPolicyTest {
     )
 
     private val all = RingProof.entries.toSet()
+
+    /** Every proof but "missions complete", which is never true of a ring with no missions of that kind to do. */
+    private val noMissions = all - MissionsComplete
     private val strict = AntiOversleepSettings(emergencyStopEnabled = false, ringTimeoutMinutes = 0, wayOutCount = 10, fallbackCount = 3)
 
     /**
@@ -57,10 +61,10 @@ class RingPolicyTest {
      */
     private val table: Map<String, Pair<RingSession, Map<RingCommand, Set<RingProof>>>> = mapOf(
         "a plain alarm" to (session() to mapOf(
-            Snooze to all, Dismiss to all, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Snooze to noMissions, Dismiss to noMissions, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "a hold-to-dismiss alarm" to (session(Alarm(id = 1, antiOversleep = AntiOversleepSettings(holdToDismissSeconds = 5))) to mapOf(
-            Snooze to all, Dismiss to setOf(Hold), Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Snooze to noMissions, Dismiss to setOf(Hold), Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "missions not done" to (session(Alarm(id = 1, missions = math), missionsDone = 1) to mapOf(
             Snooze to setOf(Gesture), HoldStop to setOf(Hold), Timeout to all, KeySilence to all,
@@ -71,13 +75,13 @@ class RingPolicyTest {
             MissionMute to setOf(Gesture), EmergencyPause to setOf(Gesture),
         )),
         "a mission to snooze" to (session(Alarm(id = 1, snoozeMissions = math)) to mapOf(
-            Snooze to setOf(MissionsComplete), Dismiss to all, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Snooze to setOf(MissionsComplete), Dismiss to noMissions, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "snooze switched off" to (session(Alarm(id = 1, snooze = SnoozeSettings(enabled = false))) to mapOf(
-            Dismiss to all, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Dismiss to noMissions, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "snoozes used up" to (session(Alarm(id = 1, snooze = SnoozeSettings(maxCount = 2)), snoozeCount = 2) to mapOf(
-            Dismiss to all, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Dismiss to noMissions, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "a strict alarm, way out not done" to (
             session(Alarm(id = 1, missions = math, snooze = SnoozeSettings(enabled = false), antiOversleep = strict), wayOutProgress = 9) to mapOf(
@@ -111,10 +115,10 @@ class RingPolicyTest {
             MissionMute to setOf(Gesture), EmergencyPause to setOf(Gesture),
         )),
         "safe mode, an alarm that ends with one tap" to (session(safeMode = true) to mapOf(
-            Snooze to all, Dismiss to all, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Snooze to noMissions, Dismiss to noMissions, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "back after a restart, nothing else changed" to (session(resumes = 1) to mapOf(
-            Dismiss to all, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Dismiss to noMissions, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "back after a restart, missions not done" to (session(Alarm(id = 1, missions = math), missionsDone = 1, resumes = 3) to mapOf(
             HoldStop to setOf(Hold), Timeout to all, KeySilence to all, MissionMute to setOf(Gesture), EmergencyPause to setOf(Gesture),
@@ -124,14 +128,14 @@ class RingPolicyTest {
             MissionMute to setOf(Gesture), EmergencyPause to setOf(Gesture),
         )),
         "back after a restart, with a mission to snooze" to (session(Alarm(id = 1, snoozeMissions = math), resumes = 1) to mapOf(
-            Dismiss to all, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Dismiss to noMissions, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "back after a restart, in safe mode" to (session(Alarm(id = 1, missions = math), safeMode = true, resumes = 1) to mapOf(
             HoldStop to setOf(Hold), Timeout to all, KeySilence to all,
             MissionMute to setOf(Gesture), EmergencyPause to setOf(Gesture),
         )),
         "a timer" to (session(Alarm(id = -1001, antiOversleep = AntiOversleepSettings(ringTimeoutMinutes = 3)), kind = RingKind.TIMER) to mapOf(
-            Dismiss to all, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
+            Dismiss to noMissions, Timeout to all, KeySilence to all, EmergencyPause to setOf(Gesture),
         )),
         "a silent sunrise" to (session(Alarm(id = 1, missions = math), phase = RingPhase.SUNRISE) to emptyMap()),
     )
@@ -161,6 +165,25 @@ class RingPolicyTest {
             assertEquals(false, RingPolicy.decide(session(alarm, missionsDone = done), Dismiss, MissionsComplete) is RingDecision.Allow)
         }
         assertEquals(true, RingPolicy.decide(session(alarm, missionsDone = 2), Dismiss, MissionsComplete) is RingDecision.Allow)
+    }
+
+    @Test fun `missions complete ends nothing on a ring that has no missions to do`() {
+        // A queued alarm or timer was drawn for a moment on the mission screen of the ring before it, whose empty chain
+        // reported itself done: the ring was dismissed, or snoozed, without a touch.
+        val hold = Alarm(id = 1, antiOversleep = AntiOversleepSettings(holdToDismissSeconds = 5))
+        val timer = session(Alarm(id = -1001), kind = RingKind.TIMER)
+        for (shape in listOf(session(), session(hold), session(Alarm(id = 1, snoozeMissions = math)), session(safeMode = true), session(resumes = 1), timer)) {
+            assertEquals("$shape", RingDecision.Deny(DenyReason.NoMissions), RingPolicy.decide(shape, Dismiss, MissionsComplete))
+        }
+        for (shape in listOf(session(), session(hold), session(safeMode = true))) {
+            assertEquals("$shape", RingDecision.Deny(DenyReason.NoMissions), RingPolicy.decide(shape, Snooze, MissionsComplete))
+        }
+        // What the same rings do end on is untouched.
+        assertEquals(RingDecision.Allow, RingPolicy.decide(session(), Dismiss, Gesture))
+        assertEquals(RingDecision.Allow, RingPolicy.decide(session(), Dismiss, None))
+        assertEquals(RingDecision.Allow, RingPolicy.decide(timer, Dismiss, Gesture))
+        assertEquals(RingDecision.Allow, RingPolicy.decide(session(), Snooze, Gesture))
+        assertEquals(RingDecision.Allow, RingPolicy.decide(session(hold), Dismiss, Hold))
     }
 
     @Test fun `a nonsense stored timeout still counts as a timeout, only zero is Never`() {

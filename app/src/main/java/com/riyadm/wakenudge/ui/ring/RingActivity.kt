@@ -63,15 +63,13 @@ class RingActivity : ComponentActivity() {
 
     @Volatile private var settings: AppSettings = AppSettings()
 
-    /** Set just before a dismissal from this screen: whether a still-awake check follows. Read when the session ends. */
-    @Volatile private var dismissing: Boolean? = null
     private val youreUp = mutableStateOf<Boolean?>(null)
 
     /**
-     * Set just before a dismissal or the way out from this screen: the alarm and the app it opens once the ring is over
-     * ([AfterDismissPolicy]), or null. Cleared if the controller refused. Read when the session ends.
+     * Closes the screen when its ring is over, and keeps it when another has begun. Told just before a dismissal or the way
+     * out from this screen what follows: "You're up", and the app the alarm opens ([AfterDismissPolicy]).
      */
-    @Volatile private var openAfter: Pair<Long, String>? = null
+    private lateinit var exit: RingScreenExit
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,29 +86,21 @@ class RingActivity : ComponentActivity() {
             settings = settingsRepo.current()
             settingsRepo.settings.collect { settings = it }
         }
-        // Close as soon as the session is over (dismissed, snoozed, timed out, replaced).
+        // Close as soon as the session is over (dismissed, snoozed, timed out) and no other ring has taken its place.
+        // Dismissed from here: a moment of "You're up", naming the check to come, then the screen goes. The app is opened
+        // once the ring is over, never in its way.
+        exit = RingScreenExit(
+            store.session,
+            onRing = { s ->
+                applyBrightness(s.phase, s.startedAt, s.alarm.sunrise.leadMinutes, s.alarm.antiOversleep.fullBrightness)
+                applySecure(s)
+            },
+            showYoureUp = { youreUp.value = it },
+            openApp = ::openAppAfterRing,
+            close = ::finishAndRemoveTask,
+        )
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.CREATED) {
-                var seen = false
-                store.session.collect { s ->
-                    if (s != null) seen = true
-                    if (s == null && seen) {
-                        // Dismissed from here: a moment of "You're up", naming the check to come, then the screen goes.
-                        dismissing?.let { checkFollows ->
-                            youreUp.value = checkFollows
-                            kotlinx.coroutines.delay(YOURE_UP_MS)
-                        }
-                        // The ring is over by now: the app is opened after it, never in its way.
-                        openAfter?.let { (alarmId, app) -> openAppAfterRing(alarmId, app) }
-                        openAfter = null
-                        finishAndRemoveTask()
-                    }
-                    if (s != null) {
-                        applyBrightness(s.phase, s.startedAt, s.alarm.sunrise.leadMinutes, s.alarm.antiOversleep.fullBrightness)
-                        applySecure(s)
-                    }
-                }
-            }
+            repeatOnLifecycle(Lifecycle.State.CREATED) { exit.run() }
         }
         // Sunrise: the display brightens every second through the lead time, not only when the session changes.
         lifecycleScope.launch {
@@ -156,18 +146,15 @@ class RingActivity : ComponentActivity() {
                             onSnooze = { proof -> lifecycleScope.launch { controller.snooze(RingTarget.of(current), proof) } },
                             onDismiss = { proof ->
                                 lifecycleScope.launch {
-                                    dismissing = current.alarm.wakeCheck.enabled && !current.isTest && !current.isTimer
-                                    noteOpenAfter(current, AfterDismissPolicy.Ending.DISMISSED)
-                                    if (!controller.dismiss(RingTarget.of(current), proof)) {
-                                        dismissing = null
-                                        openAfter = null
-                                    }
+                                    val checkFollows = current.alarm.wakeCheck.enabled && !current.isTest && !current.isTimer
+                                    exit.expect(current, youreUp = checkFollows, app = appAfter(current, AfterDismissPolicy.Ending.DISMISSED))
+                                    if (!controller.dismiss(RingTarget.of(current), proof)) exit.refused()
                                 }
                             },
                             onEmergencyStop = { proof ->
                                 lifecycleScope.launch {
-                                    noteOpenAfter(current, AfterDismissPolicy.Ending.WAY_OUT)
-                                    if (!controller.emergencyStop(RingTarget.of(current), proof)) openAfter = null
+                                    exit.expect(current, youreUp = null, app = appAfter(current, AfterDismissPolicy.Ending.WAY_OUT))
+                                    if (!controller.emergencyStop(RingTarget.of(current), proof)) exit.refused()
                                 }
                             },
                             onAddMinute = { lifecycleScope.launch { controller.addMinuteToRingingTimer() } },
@@ -176,8 +163,8 @@ class RingActivity : ComponentActivity() {
                             onMissionProgress = controller::noteMissionDone,
                             onWayOut = { proof ->
                                 lifecycleScope.launch {
-                                    noteOpenAfter(current, AfterDismissPolicy.Ending.WAY_OUT)
-                                    if (!controller.wayOut(RingTarget.of(current), proof)) openAfter = null
+                                    exit.expect(current, youreUp = null, app = appAfter(current, AfterDismissPolicy.Ending.WAY_OUT))
+                                    if (!controller.wayOut(RingTarget.of(current), proof)) exit.refused()
                                 }
                             },
                             onWayOutStep = controller::noteWayOutStep,
@@ -197,10 +184,9 @@ class RingActivity : ComponentActivity() {
         }
     }
 
-    /** Remembers the app this ring opens if it ends [ending] now; set before the controller is asked, as [dismissing] is. */
-    private fun noteOpenAfter(session: com.riyadm.wakenudge.engine.RingSession, ending: AfterDismissPolicy.Ending) {
-        openAfter = AfterDismissPolicy.appToOpen(session.kind, ending, session.alarm.afterDismissApp)?.let { session.alarm.id to it }
-    }
+    /** The alarm and the app this ring opens if it ends [ending] now, or null; noted before the controller is asked. */
+    private fun appAfter(session: com.riyadm.wakenudge.engine.RingSession, ending: AfterDismissPolicy.Ending): Pair<Long, String>? =
+        AfterDismissPolicy.appToOpen(session.kind, ending, session.alarm.afterDismissApp)?.let { session.alarm.id to it }
 
     /**
      * "Open an app when I dismiss it". This screen is still in front, which is what lets Android start another app from
@@ -237,8 +223,6 @@ class RingActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val YOURE_UP_MS = 1_800L
-
         /**
          * Emergency, "Call or use phone": the alarm pauses, then the phone app opens, or on a locked phone the unlock
          * screen with its Emergency call button (an app may not open the emergency dialer itself). The phone is opened
@@ -365,8 +349,8 @@ class RingActivity : ComponentActivity() {
             }
             VolumeKeyAction.DISMISS -> {
                 lifecycleScope.launch {
-                    noteOpenAfter(session, AfterDismissPolicy.Ending.DISMISSED)
-                    if (!controller.dismiss(RingTarget.of(session))) openAfter = null
+                    exit.expect(session, youreUp = null, app = appAfter(session, AfterDismissPolicy.Ending.DISMISSED))
+                    if (!controller.dismiss(RingTarget.of(session))) exit.refused()
                 }
                 true
             }

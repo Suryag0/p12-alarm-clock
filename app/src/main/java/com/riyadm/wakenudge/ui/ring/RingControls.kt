@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,7 +143,8 @@ fun SlideToDismiss(
 
 /**
  * Hold-to-confirm button: fills while pressed and fires when the hold completes. Releasing early cancels. Screen
- * readers get a plain click action (see [SlideToDismiss]).
+ * readers get a plain click action (see [SlideToDismiss]). A completed hold calls the [onComplete] of the latest
+ * composition, so a button that stays on screen never acts for what it was first drawn for.
  */
 @Composable
 fun HoldButton(
@@ -160,6 +162,10 @@ fun HoldButton(
     val haptics = LocalWakeHaptics.current
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    // The gesture below is set up once and lives on through recompositions: it must not keep the callback (and with it
+    // the ring) of the composition it was set up in.
+    val latestOnComplete by rememberUpdatedState(onComplete)
+    val latestHaptics by rememberUpdatedState(haptics)
     Box(
         modifier
             .fillMaxWidth()
@@ -180,12 +186,12 @@ fun HoldButton(
             .pointerInput(holdSeconds) {
                 detectTapGestures(
                     onPress = {
-                        haptics.click()
+                        latestHaptics.click()
                         val job = scope.launch {
                             progress.snapTo(0f)
                             progress.animateTo(1f, tween((holdSeconds * 1000).coerceAtLeast(300), easing = LinearEasing))
-                            haptics.confirm()
-                            onComplete()
+                            latestHaptics.confirm()
+                            latestOnComplete()
                         }
                         tryAwaitRelease()
                         if (progress.value < 1f) {

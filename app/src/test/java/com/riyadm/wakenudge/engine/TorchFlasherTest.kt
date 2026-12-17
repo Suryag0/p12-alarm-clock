@@ -67,6 +67,68 @@ class TorchFlasherTest {
         assertFalse("off when the ring ends", rig.torch.lit)
     }
 
+    /** No two switch-ons less than a second apart, and no two changes less than half a second apart. */
+    private fun assertNeverFaster(calls: List<Pair<Long, Boolean>>) {
+        val ons = calls.filter { it.second }.map { it.first }
+        ons.zipWithNext { x, y -> assertTrue("on again after ${y - x} ms (at $y)", y - x >= 2 * TorchFlashPolicy.HALF_PERIOD_MS) }
+        // Off straight after on is always allowed (the camera needs it, the ring ended); on straight after off is not.
+        calls.zipWithNext { x, y -> if (y.second) assertTrue("on ${y.first - x.first} ms after the last change", y.first - x.first >= TorchFlashPolicy.HALF_PERIOD_MS) }
+    }
+
+    @Test fun `a session that changes many times a second does not make the torch flicker`() = runTest {
+        // A backup ring stays escalated, so every sensor sample of its Shake mission writes the session again. Each new
+        // session used to start the flash loop afresh: off, and on again at once.
+        val rig = Rig(this)
+        rig.flasher.start(backgroundScope)
+        rig.store.set(session(kind = RingKind.BACKUP))
+        repeat(400) {
+            advanceTimeBy(50)
+            rig.store.update { it.copy(lastInteractionAt = currentTime, lastProgressAt = currentTime) }
+        }
+        val ons = rig.torch.calls.count { it.second }
+        assertTrue("it still flashes, once a second: $ons in 20 s", ons in 18..21)
+        assertNeverFaster(rig.torch.calls)
+    }
+
+    @Test fun `a camera that comes and goes does not make the torch flicker either`() = runTest {
+        val rig = Rig(this)
+        rig.flasher.start(backgroundScope)
+        rig.store.set(session())
+        advanceTimeBy(2_100)
+        repeat(40) {
+            rig.camera.value = 1
+            advanceTimeBy(70)
+            assertFalse("off at once while the camera is open", rig.torch.lit)
+            rig.camera.value = 0
+            advanceTimeBy(130)
+        }
+        advanceTimeBy(3_000)
+        assertNeverFaster(rig.torch.calls)
+        assertTrue("it flashes again once the camera is left alone", rig.torch.calls.count { it.second && it.first > 10_100 } >= 2)
+    }
+
+    @Test fun `one ring handing over to the next does not flash twice within a second`() = runTest {
+        val rig = Rig(this)
+        rig.flasher.start(backgroundScope)
+        rig.store.set(session())
+        advanceTimeBy(2_100)
+        rig.store.set(null)
+        runCurrent()
+        assertFalse(rig.torch.lit)
+        rig.store.set(session().let { it.copy(alarm = it.alarm.copy(id = 2), eventId = 2) })
+        advanceTimeBy(5_000)
+        assertNeverFaster(rig.torch.calls)
+        assertTrue(rig.torch.calls.count { it.second && it.first > 2_100 } >= 4)
+    }
+
+    @Test fun `how long the torch stays dark before it may come on`() {
+        assertEquals("never lit yet", 0L, TorchFlashPolicy.waitBeforeOn(now = 0, lastOnAt = Long.MIN_VALUE / 2, lastChangeAt = Long.MIN_VALUE / 2))
+        assertEquals("the usual rhythm: on at 0, off at 500, on again at 1000", 0L, TorchFlashPolicy.waitBeforeOn(1_000, 0, 500))
+        assertEquals("a full second after it last came on", 900L, TorchFlashPolicy.waitBeforeOn(100, 0, 100))
+        assertEquals("half a second after it went off", 300L, TorchFlashPolicy.waitBeforeOn(5_200, 1_000, 5_000))
+        assertEquals("a clock that went back does not ask for a negative wait", 0L, TorchFlashPolicy.waitBeforeOn(10_000, 3_000, 3_500))
+    }
+
     @Test fun `with the setting off, or before it is ignored, the torch is never touched`() = runTest {
         for (s in listOf(session(torch = false), session(intensified = false), session(kind = RingKind.TIMER), session(phase = RingPhase.SUNRISE))) {
             val rig = Rig(this)

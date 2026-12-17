@@ -341,4 +341,23 @@ class AudioResilienceInstrumentedTest {
         onMain { audio.stop() }
         assertEquals(originalAlarmVolume, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
     }
+
+    /**
+     * A headset that joins mid-ring without the alarm stream's level changing with it (as here, where it is only said to
+     * be connected) has no level of its own: what the stream reports is the ring's. That used to be saved as the level to
+     * put back, and a ring that ended with the headset still in left the phone at the ring's level for good.
+     */
+    @Test fun theUsersVolumeIsPutBackWhenTheRingEndsOnARouteThatJoinedMidRing() {
+        val users = minOf(3, audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM))
+        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, users, 0)
+        startRing()
+        await("sound") { audio.isAudible }
+        assertEquals("the ring's own quiet level", 1, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
+
+        onMain { audio.refreshRoute(headsetConnected = true, reason = "test: headset connected") }
+        onMain { audio.stop() }
+
+        assertEquals("the user's level, not the level the ring had", users, audioManager.getStreamVolume(AudioManager.STREAM_ALARM))
+        assertEquals(-1, runtime.savedAlarmVolume)
+    }
 }

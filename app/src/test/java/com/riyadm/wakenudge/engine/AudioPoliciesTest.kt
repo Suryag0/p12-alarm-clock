@@ -257,3 +257,65 @@ class VolumeFloorTest {
         }
     }
 }
+
+/** Putting the alarm volume back: when an escalated ring is calmed, and for a route that joined in the middle of a ring. */
+class VolumeRestoreTest {
+    private val system = VolumeSettings(level = 0, escalateWhenIgnored = true)
+
+    private fun calmed(
+        v: VolumeSettings = system,
+        original: Int? = 3,
+        floor: Int? = null,
+        headset: Boolean = false,
+        cap: Boolean = true,
+        capPercent: Int = 60,
+        max: Int = 7,
+    ) = VolumePlanner.calmedIndex(v, max, original, floor, headset, cap, capPercent)
+
+    @Test fun `on system volume a calmed alarm goes back to the level the phone had`() {
+        // Escalation raised the stream to the top; the plan for a calm ring on system volume is "leave it alone", so it
+        // used to stay at the top for the rest of the ring, a five-minute mission included.
+        assertEquals(3, calmed(original = 3))
+        assertEquals(1, calmed(original = 1))
+        assertEquals("already at the top before the ring", 7, calmed(original = 7))
+    }
+
+    @Test fun `a calmed alarm never goes under its floor and never to silence`() {
+        assertEquals("the floor the ring holds", 4, calmed(original = 2, floor = 4))
+        assertEquals("above the floor stays the user's own", 6, calmed(original = 6, floor = 4))
+        // A muted stream was raised to be audible when the ring began: that, not silence, is what it goes back to.
+        assertEquals(VolumePlanner.percentToIndex(VolumePlanner.MIN_AUDIBLE_PERCENT, 7), calmed(original = 0))
+        assertEquals(VolumePlanner.percentToIndex(VolumePlanner.MIN_AUDIBLE_PERCENT, 7), calmed(original = 0, floor = 2))
+        for (original in 0..7) for (floor in listOf(null, 1, 4, 7)) {
+            val index = calmed(original = original, floor = floor)!!
+            assertTrue("$original with floor $floor gave $index", index >= 1 && index >= (floor ?: 0) && index <= 7)
+        }
+    }
+
+    @Test fun `on headphones a calmed alarm goes back no higher than the hearing cap`() {
+        val capIndex = VolumePlanner.percentToIndex(60, 7)
+        assertEquals(3, calmed(original = 3, headset = true))
+        assertEquals("the phone was louder than the cap allows", capIndex, calmed(original = 7, headset = true))
+        assertEquals("without the cap it is the user's own level", 7, calmed(original = 7, headset = true, cap = false))
+    }
+
+    @Test fun `nothing is undone when escalation never touched the volume`() {
+        assertNull("nothing was saved for this route", calmed(original = null))
+        assertNull("the alarm does not get louder when ignored", calmed(v = VolumeSettings(level = 0, escalateWhenIgnored = false)))
+    }
+
+    @Test fun `a route that joins a ring whose level did not change with it inherits the level to put back`() {
+        // Earbuds connect while the speaker rings at the top (the phone had 3): the alarm stream keeps reporting the
+        // ring's own level, which used to be saved as the earbuds' "original" and put back at the end, for good.
+        assertEquals(3, VolumePlanner.originalForNewRoute(liveIndex = 7, lastSetIndex = 7, otherRouteOriginal = 3))
+        // The reverse: the ring began capped on earbuds, they are pulled, and the level is still the capped one.
+        assertEquals(6, VolumePlanner.originalForNewRoute(liveIndex = 3, lastSetIndex = 3, otherRouteOriginal = 6))
+    }
+
+    @Test fun `a route that brings its own level keeps it`() {
+        assertEquals("the level changed with the route", 2, VolumePlanner.originalForNewRoute(liveIndex = 2, lastSetIndex = 7, otherRouteOriginal = 3))
+        assertEquals("the first route of a ring", 4, VolumePlanner.originalForNewRoute(liveIndex = 4, lastSetIndex = null, otherRouteOriginal = null))
+        assertEquals("nothing was set yet", 4, VolumePlanner.originalForNewRoute(liveIndex = 4, lastSetIndex = null, otherRouteOriginal = 3))
+        assertEquals("nothing saved for the other route", 7, VolumePlanner.originalForNewRoute(liveIndex = 7, lastSetIndex = 7, otherRouteOriginal = null))
+    }
+}

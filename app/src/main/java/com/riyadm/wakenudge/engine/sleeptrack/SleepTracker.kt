@@ -65,6 +65,8 @@ enum class TrackNotice {
     NO_SENSOR,
     /** The session reached 16 hours and ended itself. */
     TIME_LIMIT,
+    /** The night could not be stored (no room left, or its database would not open), so tracking stopped. */
+    NOT_SAVED,
 }
 
 /** What the tracker needs from its foreground service. */
@@ -179,11 +181,19 @@ class SleepTracker @Inject constructor(
         host.showStatus(status)
         val created = scope.launch(io) {
             runCatching { repo.closeStale(runningId = null) }
-            run.sessionId = runCatching { repo.startSession(run.startedAt, micUsed = sound != null) }.getOrNull()
+            run.sessionId = runCatching { repo.startSession(run.startedAt, micUsed = sound != null) }
+                .onFailure { Log.w(TAG, "could not create the session", it) }.getOrNull()
         }
         run.startJob = created
         run.jobs += scope.launch(io) {
             created.join()
+            if (run.sessionId == null) {
+                // The night has nowhere to go (no room left, or sleep.db would not open). Going on would store nothing while
+                // the screen says tracking is on and the microphone listens: stop, and say why.
+                report(TrackNotice.NOT_SAVED)
+                stop(SessionEnd.STOPPED_BY_SYSTEM)
+                return@launch
+            }
             tick(run)
         }
         // Always dispatched (not Main.immediate): reacting to a ring must never run inside the call that changed the ring.
@@ -229,8 +239,16 @@ class SleepTracker @Inject constructor(
     private suspend fun tick(run: Running) {
         while (scope.isActive && !run.ending) {
             delay(SleepLimits.EPOCH_MS)
-            val id = run.sessionId ?: continue
             val now = SystemClock.elapsedRealtime()
+            val id = run.sessionId
+            if (id == null) {
+                // start() stops a session whose row could not be created; even so, nothing here runs without an end.
+                if (SessionRules.reachedLimit(run.startElapsed, now)) {
+                    stop(SessionEnd.TIME_LIMIT)
+                    return
+                }
+                continue
+            }
             val drained = run.accumulator.drain(now)
             runCatching { repo.appendEpochs(id, drained) }.onFailure { Log.w(TAG, "could not store epochs", it) }
             run.tonight += drained

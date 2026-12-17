@@ -189,8 +189,8 @@ Turn on the light works best when the switch is away from your bed: a lamp you c
 **Sleep and habits**
 - Track my sleep ends when you tap I'm up, dismiss your alarm or after 16 hours. Movement is kept as a few numbers per
   30 seconds, never the raw readings. Delete a snore clip, all clips or a whole night whenever you like
-- Smart wake (off, or up to 10, 20 or 30 minutes early) rings the next alarm early at most once a night, through the
-  alarm's own trigger, so the alarm's time stays the latest it can ring
+- Smart wake (off, or up to 10, 20 or 30 minutes early) rings the next alarm early at most once a night, as that
+  alarm's own ring, and the alarm's time stays the latest it can ring
 - Export my nights saves every tracked night as a CSV file (times, time asleep, stages, score; no sound) through
   Android's file picker
 - Sleep sounds play on the media volume, never the alarm stream, and stop when headphones disconnect. Timer from 15 to 90
@@ -254,7 +254,8 @@ WakeNudge makes getting back to sleep hard. It can't make it impossible, and no 
 - **Safe mode, a factory reset, a computer with USB debugging** and **a flat battery** all beat it.
 - **Do Not Disturb set to Total Silence** can silence alarms, and Android doesn't let apps override it. **Extreme Battery
   Saver** pauses apps you haven't chosen as essential. Alarm Health warns you about both.
-- **A phone or video call** keeps the alarm quiet while it lasts (a call in an app for at most 10 minutes per ring).
+- **A phone or video call** keeps the alarm quiet while it lasts (a call in an app for at most 10 minutes in all for
+  one alarm, its backup rings and snoozes included). The alarm waits for the call and rings when it ends.
 - **A QR code or NFC tag kept by your bed** defeats the point. It only works somewhere you have to walk to. A photo of a
   photo can pass the photo mission, and shaking can pass for steps.
 - **Any single mission can become a habit.** People learn to do sums half asleep. Change the mission each morning, or use

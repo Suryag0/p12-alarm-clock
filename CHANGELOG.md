@@ -4,6 +4,92 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 Releases are built and published automatically from `main` and numbered `MAJOR.MINOR.N`, where `N` is the commit count
 (see [docs/RELEASING.md](docs/RELEASING.md)); the notes of each GitHub release list the commits it contains.
 
+## Fixes from a bug hunt
+
+The whole app was read again, in three parts, for ways an alarm could fail to ring, fail to stop, or lose something of
+yours. 32 suspected bugs came out of it: 28 are fixed, one is fixed in part, one turned out not to be a bug, and two
+are left as they are, with the reasons below; one more, found while fixing, is fixed too. Each fix has a test on the
+computer (1395 tests pass, 124 of them new), and the debug and release builds and the offline check pass. **None of it has run on a phone yet**: the 12 new device tests compile but
+have not been run, and no fix was tried by hand. [docs/TESTING.md](docs/TESTING.md) lists what to check on a phone, in
+order.
+
+### Fixed
+- An alarm that came due during a phone call, or a call in an app, could time out without ever making a sound, and its
+  backup alarm could stay silent too. An alarm kept quiet by a call now waits for the call and then rings for its full
+  time. A call in an app still quiets one alarm for at most 10 minutes, now counted across its backups and snoozes
+- The widget buttons did nothing in the released app: Skip next, Undo skip and the switches of the alarm list widget.
+  They work now. Debug builds were not affected
+- A second alarm, or a timer, that started just as you finished the first alarm's mission could be dismissed, or
+  snoozed, by itself before you saw it. It now always starts on its own screen and rings until you end it
+- A second alarm starting in the same instant the first one ended could be lost until its backup alarm, or for good with
+  backups off. The alarm service now waits for it
+- After a restart with a wrong clock (a battery that ran flat), every alarm could ring at once or be reported as missed,
+  and a one-time alarm for the next morning was switched off. A time more than a week in the past is now taken as a
+  wrong clock: nothing rings or is reported for it, and the alarm is set again for its next real time
+- Smart wake: an early ring that you slept through could be over, backup alarms and all, before the alarm's own time,
+  with nothing ringing at that time. It now keeps ringing through the alarm's time and its timeout counts from there
+- Editing a habit, or moving it up or down, deleted its check-ins and its streak. They are kept now
+- After dismissing an alarm, the screen of an alarm or timer that started in the next two seconds closed by itself while
+  it kept ringing. The screen now stays
+- Clearing a skip, or switching on an alarm that had one, unlocked an alarm inside its edit-lock window for ten
+  minutes, in which it could be switched off, edited or deleted. A skip no longer does that
+- An alarm whose trigger Android lost quietly moved to its next day. It is now rung, or reported as missed, at the next
+  periodic check
+- A one-time alarm switched on again for a time it had already rung at (after the clock was set back, or after smart
+  wake rang it early) did not ring. It now does
+- Voice announcements kept speaking, at alarm volume, through an Emergency pause, a mission's mute, a volume key set to
+  silence and a call. They now stay quiet whenever the alarm does
+- The torch for an ignored alarm could flicker many times a second during a Shake or Squats mission on a backup alarm.
+  It now keeps to one flash a second whatever happens on screen
+- Smart wake: the early ring could start with the fallback alarm tone and a warning in Alarm Health on Android 12 and
+  later. It now arrives the way every other alarm does
+- Smart wake did nothing for an alarm whose sunrise glow covered the smart wake window. It now works during that
+  alarm's own glow
+- Smart wake: after an early ring, the widgets and the next-alarm icon still showed the time that had already rung.
+  They now show the next one
+- A timer or alarm set by voice was created a second time when you reopened the app from Recents
+- Restoring a backup reset your default level for new alarms to Normal. It is kept now
+- A damaged or hand-edited backup with a very large id could stop new alarms, history or habits from being saved until
+  the app's data was cleared. Such ids are renumbered on restore
+- Sleep tracking kept going for hours when you snoozed an alarm and then dismissed it from the notification, which
+  added still time to that night, its score and your sleep debt. The night now ends with that dismissal
+- Automation apps got no `ALARM_DISMISSED` when a snoozed alarm was dismissed from its notification. It is sent now,
+  once
+- An alarm on "use the phone's alarm volume" that got louder for being ignored stayed at full volume after you touched
+  the screen. It now goes back to your own level
+- Headphones plugged in or pulled out while an alarm rang could leave the alarm volume at the alarm's level afterwards.
+  Your own level is now put back (see the limit below)
+- Sleep debt counted a tracked session in which no sleep was found as a night with no sleep at all. Such a session is
+  left out now
+- A recording for an alarm sound that was stopped the instant it began could keep the microphone on for up to 30
+  seconds, with nothing kept. It now stops at once
+- If a night could not be saved (no storage left), sleep tracking ran on without recording anything. It now stops and
+  says so
+- Sleep sounds stopping for an alarm could hold up the alarm's start for a moment. They now stop just after it
+- On Android 8.0 the plain backup alarm screen, shown when the normal one keeps crashing, stayed behind the lock screen
+  with the display off
+- The hold-to-dismiss button could act for an earlier ring if the ring changed while it stayed on screen
+- During a Shake or Squats mission on a backup alarm the alarm's state was rewritten on every sensor reading, about
+  fifty times a second. It is written at most once a second now
+
+### Known limits
+- **Timers, snoozes and backup alarms are set on the wall clock.** If the clock is set back while one is pending, it
+  rings that much later; set forward, it rings at once. Time-zone and daylight-saving changes do not affect them. Left
+  as it is for now: fixing it means changing how every snooze and backup is set and restored
+- **Alarm volume and headphones.** On a phone that keeps a separate alarm volume for each output, the output you left
+  while the alarm rang (the speaker, if you plugged headphones in) cannot be reset when the alarm stops and can stay at
+  the alarm's level. The output in use at the end gets your level back
+- **A covered camera lens is a shortcut.** If a QR or photo mission sees only black for a minute, it is replaced by the
+  short backup mission, not the longer way out. Putting the phone on its back for a minute of ringing therefore swaps a
+  walk to the bathroom for a few sums. Left on purpose: treating darkness as cheating would give someone whose camera is
+  really broken, or whose room is really dark, the long way out with no way back
+- After an early smart wake ring, **the alarm's card in the list** may still show today's time until that time has
+  passed. The widgets, the tile and the next-alarm icon show the next one
+- Alarms that came due while the phone was off **and** its clock had been reset are not found afterwards, so they are
+  not reported as missed
+- A suspected crash when Android refuses to start sleep tracking was checked against Android's own code and cannot
+  happen; nothing was changed for it
+
 ## Rotating repeats, your own recorded alarm sound, sleep debt, Breathe and a nap alarm
 
 Four additions for shift workers, people who wake best to a familiar voice, and the Sleep screen, built offline and

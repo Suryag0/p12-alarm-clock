@@ -23,7 +23,7 @@ Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT
    services, receivers, notification ids and request codes, and only read `RingSessionStore`; sleep tracking and sleep
    sounds stop the microphone and their sound when a ring starts. A new feature of that kind does the same: no shared lock, no alarm stream, no change to
    `WakeNudgeDatabase` for it. The automation events only read the ring too. Smart wake is the one way in, and it goes
-   through the alarm's own registered trigger (`PendingAlarms.sendNow`), never `RingController`. See "Sleep tracking,
+   through `AlarmManager` (a `SMART_WAKE` alarm-clock trigger carrying the alarm's own time), never `RingController`. See "Sleep tracking,
    sleep sounds and habits" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
    Sleep data and recordings never go into a backup, and the microphone stays opt-in (`ReleaseReadinessTest` checks it).
 

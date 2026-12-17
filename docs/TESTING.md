@@ -4,10 +4,10 @@ An alarm clock is judged on the one morning it fails, so testing is split by wha
 
 | Layer | Where it runs | What it proves |
 |---|---|---|
-| **JVM unit tests** (1271, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV; repeat patterns, recorded-sound rules, sleep debt, breathing pacing and the nap alarm |
+| **JVM unit tests** (1395, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV; repeat patterns, recorded-sound rules, sleep debt, breathing pacing and the nap alarm; and the fixes from the bug hunt (a ring kept quiet by a call, a ring whose start is on its way, smart wake's early ring, a wrong clock, the ring screen handed from one ring to the next) |
 | **Fuzz tests** (14, part of the JVM tests) | Your computer | 20,000 seeded random alarm/clock/zone combinations never crash the scheduler or yield a time in the past; corrupted and hostile backup files are rejected or sanitised, never half-applied; random commands from stale buttons, keys and forged claims never end a ring whose missions are unfinished |
-| **Instrumented engine tests** (156, with the migration, update-state and widget tests, the 7 sleep and habit storage tests, the 3 smart wake tests, the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
-| **Instrumented UI tests** (95, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, and the 4 of `BreatheUiTest`) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
+| **Instrumented engine tests** (162, with the migration, update-state and widget tests, the 10 sleep and habit storage tests, the 4 smart wake tests, the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests; 6 of them are new with the bug-hunt fixes and **have not run on a device yet**) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
+| **Instrumented UI tests** (101, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, the 4 of `BreatheUiTest`, and the 6 of `RingTakeoverUiTest`, which are new with the bug-hunt fixes and **have not run on a device yet**) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
 
 Run the JVM tests with `./gradlew :app:testDebugUnitTest`. For the instrumented tests see the warning in the README:
 **target exactly one device**.
@@ -200,7 +200,8 @@ folders, so the phone's own nights and habits are not touched.
   date, ids clear of the engine's. `HabitBackupTest` (6): a round trip, an old file without habits, an empty habits list,
   hostile values bounded and check-ins relinked, too many habits and malformed entries, unknown keys. Instrumented:
   `HabitRepositoryInstrumentedTest` (2): the seven-day window, future days refused, unticking, cascading delete,
-  reordering and replacing through real Room.
+  reordering and replacing through real Room. Neither edited or reordered a habit that had check-ins, which is how
+  editing a habit came to delete them unnoticed; the three tests that do are under "Fixes from a bug hunt".
 - **Wake-up report**. `WakeReportStatsTest` (19): week starts, empty and single-morning weeks, the earliest dismissal
   winning, snoozes and backup rings grouped as one occurrence, missed and Emergency-only days, a ring still ringing, timers
   and test alarms left out, the 03:00 and 15:00 edges, rings after midnight, circular averages near midnight, a DST
@@ -222,7 +223,8 @@ check was added after the device run (`RingScrimTest`, 5), taking the JVM count 
   not; restlessness before sleep onset never counts; a sensor that went quiet decides nothing; it wakes only when the
   window and the stirring agree. The path through the trigger has a device test, `SmartWakeInstrumentedTest` (3): the early
   trigger rings the alarm's own occurrence once, arms the next day or switches a one-time alarm off, and leaves an
-  alarm without a trigger alone. The call from `SleepTracker` during a real night is on the device list below.
+  alarm without a trigger alone. (The path changed with the bug-hunt fixes and the class has 4 tests now; see "Fixes
+  from a bug hunt".) The call from `SleepTracker` during a real night is on the device list below.
 - **Turn on the light**. `LightGateTest` (21; 17 of 21 failed against the stub): the levels and their order, the target
   from a dark and a lit start and the cap, the measuring second and its brightest reading, passing after the hold, a steady
   lit room with no further readings, the shadow margin and the restart, time only while on screen, long tick gaps, a
@@ -304,6 +306,139 @@ Pixel 6 with the whole suite (30 classes, 251 tests), after two fixes the first 
   default not locking a 90-minute nap an hour in. `LockCoverageTest` classifies the three new `AlarmsViewModel` methods.
 - `HonestClaimsTest` and `OfflineClaimsTest` pass with the new strings.
 
+## Fixes from a bug hunt
+
+124 new JVM tests, from 1271 to 1395 (counted from the result XML: 1395 tests, 0 failures, 0 errors, 0 skipped). The
+hunt read the app in three parts (the alarm engine and scheduling; what happens while an alarm rings; data, widgets and
+sleep) and reported 32 suspected bugs. Each fix has a test, and unless said otherwise below the test was watched
+failing before the fix. Two fixes have less: the hold button's only test is a device test, which has not run, and the
+widget buttons are covered by the release build's constructor check, not by a tap. Where a decision sat inside an activity, a service or a composable it was pulled out into a
+plain class so it could be tested here (`RingScreenExit`, `RingMode`, `MissionChain`, `RingSilence`, `RingStarts`,
+`ClockJumps`, the `Mic` interface under `MicTake`).
+
+**Nothing in this section has run on a phone.** The 12 new device tests compile (`:app:compileDebugAndroidTestKotlin`)
+and have not been run; what to do on the phone is under "Fixes from the bug hunt: still to check on a device".
+
+New test classes:
+
+- `CallQuietTimeoutTest` (10): a ring kept quiet by a call does not time out during the call, also with a timeout
+  shorter than the call, and is not counted as ignored; when the call ends it has its whole timeout ahead; a timer that
+  ends during a call waits for it; what is said about another ring changes nothing, and the next ring does not inherit
+  the quiet; the 10-minute budget of a call in an app belongs to the occurrence, so a backup or a snooze coming back
+  gets no new one, and a ring with no history row keeps its own. 7 of 10 failed first.
+- `SmartWakeRingTest` (20): an early ring slept through is still ringing at the alarm's own time, its timeout and its
+  backups count from that time, and a touch after it restarts the timeout from the touch; a ring at its own time is
+  judged as before; the clock set back during an early ring does not keep it ringing without end, and a time further
+  ahead than smart wake reaches is a changed clock; smart wake asks with an alarm-clock trigger for now that carries the
+  alarm's own time, and leaves alone an alarm not armed for the time it looked at; the trigger rings the alarm as its own
+  occurrence, and not one that was moved, switched off or rung since; after an early ring the next alarm is tomorrow's
+  for the list, the widgets and the re-arm, with no glow or heads-up armed for the ring that already happened, also
+  while the early ring is on or snoozed; a ring that was cut off keeps its time armed; an unreadable history never keeps
+  an alarm from being armed; a one-time alarm switched on again is armed for its time; smart wake acts during the
+  alarm's own sunrise glow (the early ring takes the glow over) and never during a ring or another alarm's glow.
+- `ClockJumpTest` (6): a trigger delivered years late was armed under a wrong clock, so nothing rings, a one-time alarm
+  is not spent on it and a repeating one is armed again from now; hours or a few days late still rings as before; a
+  one-time alarm switched on again after the clock went back rings again at its time, but not while its first ring is
+  on or snoozed; a repeating alarm's occurrence still rings only once.
+- `RingStartsTest` (7): a start counts from the moment it is asked for until it reaches the service, one that Android
+  refused is not waited for, two are told apart, one that never arrives stops counting after 10 s, a token from an
+  earlier process or none settles nothing, and the elapsed clock starting again leaves no old start counting. Not seen
+  failing first: the class is new, and the race itself (a ring ending in the milliseconds before `onStartCommand`)
+  cannot be hit on the JVM. It is on the device list.
+- `RingVoiceTest` (6): what counts as silence (`RingSilence`): an Emergency pause that silences, a later pause that
+  leaves the sound on, a mute in a mission or a key silence (voice off, vibration on), a call; and the announcement loop
+  repeating and saying nothing while the ring is quiet. The loop test failed first; the five silence cases describe
+  new code.
+- `RingScreenExitTest` (8): a dismissal from the screen shows "You're up", then opens the alarm's app and closes; any
+  other ending closes at once and opens nothing; a screen that has shown no ring is not closed from here; a queued ring
+  that starts during "You're up", or in the instant it ends, keeps the screen; what was noted for one ring is not used
+  for the next, even when the gap between them was never seen; a refused dismissal leaves nothing behind; a dismissal by
+  a key opens the app without the message. 3 failed first against an extraction that kept the old behaviour.
+- `RingModeTest` (4): the alarm itself is always shown as asked; the chains to dismiss, to snooze and the way out are
+  shown only for a ring that has them.
+- `MissionChainTest` (2): a chain is finished when all of its missions are and not before, and a chain of no missions
+  is never finished.
+- `OverLockScreenGuardTest` (2): a source guard. The ring, safe ring and still-awake screens are the ones that show
+  over the lock screen, and each also sets the window flags Android 8.0 needs.
+- `VolumeRestoreTest` (6, in `AudioPoliciesTest.kt`): on system volume a calmed alarm goes back to the level the phone
+  had, never under its floor, never to silence and on headphones no higher than the hearing cap; nothing is undone when
+  escalation never touched the volume; a route that joins a ring whose level did not change with it inherits the level
+  to put back, and one that brings its own level keeps it.
+- `MicTakeTest` (5): a take records from open until stop and then lets the microphone go; one stopped while the
+  microphone was still opening never listens; one stopped before it opens does not open the microphone at all; a
+  refused microphone is reported; a take ends by itself at its longest length. Uses a pretend microphone behind the
+  `Mic` interface. 2 failed first (the stopped take read 30 s of samples).
+- `HabitDaoGuardTest` (3): a source guard on `HabitDao`. The check-ins still cascade, and no function and no query
+  replaces a habit row.
+- `RingObserversGuardTest` (3): a source guard. Sleep tracking and the automation events follow the history, never write
+  it or the ring and never reach the ring controller; sleep sounds stop for a ring after the call that started it, and
+  stopping cannot throw into it.
+- `SleepTrackerSessionRowTest` (2): the real tracker with a failing repository. A night that cannot be stored stops
+  itself and says so (it timed out before the fix); a night whose row was created keeps running until it is ended.
+
+Added to existing classes:
+
+- `MissedAlarmRecoveryTest` (+5, now 18): a time years in the past is a wrong clock, so a one-time alarm stays on and
+  nothing is reported, while days late is still a phone that was off; the watchdog finds an alarm whose trigger was lost
+  and reports it, rings one lost a moment ago, and leaves alone one that rang or is not due yet.
+- `AutomationEventsTest` (+10, now 37), for `SnoozeDismissalWatch`: a snoozed alarm dismissed from its notification is
+  sent as dismissed, an Emergency stop says so, a snooze that rings again and is dismissed on the screen is left to the
+  ring, a dismissal seen by both the history and the ring is sent once, a row that rings again can be dismissed again, a
+  test alarm is never held back, the first look replays nothing when the feature was just switched on, a dismissal that
+  woke the app is not lost to the first look, a missed row or another ring's row sends nothing, and a later snooze is
+  followed too. The broadcaster's wiring of it has no test of its own.
+- `SleepPoliciesTest` (+3, now 19): a ring left snoozed ends the night when it is dismissed later with no ring; one that
+  is missed, gone from the history or replaced is no longer watched; a timer or a test alarm has no history to watch.
+  The tracker's wiring of that policy has no test of its own.
+- `SleepDebtTest` (+2, now 15): a tracked session in which no sleep was found is left out, not counted as a night of no
+  sleep, and a false start before a real night does not change that day.
+- `BackupSanitizerTest` (+5, now 28): the default level survives a restore and one that names no level restores as
+  Normal; an id too large for the database is renumbered for alarms, groups and habits; the largest id the app accepts
+  is kept, with a fresh id staying in range beside it; a history row with such an id gets a new one.
+- `MainViewModelTest` (+5, now 9): a voice timer starts once when the app is opened by that request; reopening from
+  Recents starts no second timer and saves no second alarm; an activity restored from saved state does not act on its
+  launch intent again; a request that reaches the open app is always acted on.
+- `TorchFlasherTest` (+4, now 8): a session that changes many times a second, a camera that comes and goes, and one
+  ring handing over to the next never flash the torch twice within a second, and `waitBeforeOn`'s arithmetic. 3 failed
+  first: the old loop switched the torch on 400 times in 20 s of virtual time.
+- `MuteAndCalmTest` (+3, now 11): a backup ring in a shake mission, and a ring back from a restart, write their session
+  about once a second and not on every sensor sample (500 writes in 10 s before); an escalated ring is still calmed by
+  the first touch at once.
+- `LockCoverageTest` (+2, now 19): clearing a skip inside the lock window, and switching on an alarm that carries one,
+  do not open the grace. Its in-memory repository no longer stamps `updatedAt` on a skip, to match Room.
+- `RingPolicyTest` (+1, now 6): "missions complete" ends nothing on a ring that has no missions to do; its decision
+  table was updated for `DenyReason.NoMissions`.
+- `DurableRingTest` (one test renamed, still 80): new trigger kinds are added after the ones before them
+  (`RING_SENTINEL`, then `SMART_WAKE`), so nothing already stored changes meaning.
+- `LowBatteryTest`, `TonightCheckTest` and `TriggerAndRescueTest` only pass `TriggerHandler` its new
+  `MissedAlarmRecovery` argument.
+
+Device tests added (12; they compile, **none has run on a device**), taking the device suite from 251 to 263 tests in 31
+classes:
+
+- `RingTakeoverUiTest` (6, new): one ring taking over the screen of another in the same composition. A plain alarm
+  taking over a mission screen is not dismissed by it, a timer is not stopped by it, an alarm taking over a snooze
+  mission screen is not snoozed by it, another alarm with missions starts on its own screen, a hold acts for what the
+  button is drawn for now, and a chain of no missions never reports itself done.
+- `AudioResilienceInstrumentedTest` (+1, now 20): the user's volume is put back when the ring ends on a route that
+  joined mid-ring. The headset is a pretend one (`refreshRoute`), and the ring stays at alarm volume 1.
+- `HabitRepositoryInstrumentedTest` (+3, now 5): editing a habit keeps its check-ins, reordering keeps every habit's
+  check-ins, and saving a habit that was deleted meanwhile puts it back under its id, through real Room.
+- `EngineInstrumentedTest` (+1, now 18): setting or clearing a skip is not a save and leaves the edit lock in place,
+  against the real database.
+- `SmartWakeInstrumentedTest` (+1, now 4, and rewritten for the new path): the early ring is now asked of the real
+  `AlarmManager` and waited for up to 40 s, since a trigger set for "now" is delivered a few seconds later; the alarm's
+  own trigger must still be registered while the early one is on its way, a reschedule afterwards must not offer the
+  time that already rang, and an early ring asked for a time the alarm is no longer armed for does not ring. The run
+  recorded under "Verified on a real device" was of the old path.
+- `ResilienceInstrumentedTest` (no new test): two assertions on `RingStarts`, that a refused start is not waited for and
+  an accepted one counts until it reaches the service.
+
+Not covered by any test: the two races themselves on a real main thread (a ring ending as another's start is queued; a
+second ring landing within one frame of the first ending), the voice being cut off mid-word, the volume coming back down
+with real audio, and the widget buttons in a minified build beyond `verifyReflectiveConstructorsRelease`, which failed
+on the three callbacks before the keep rule.
+
 ## Verified on a real device
 
 Hardware: **Google Pixel 6, Android 17 (API 37), gesture navigation**, with no screen lock PIN. No other physical device
@@ -364,7 +499,9 @@ Pixel 6, debug build, 1 December 2026.
   through the real receiver and trigger handler, asked for a ring of that alarm's occurrence at its own time (about 20
   minutes early), a repeating alarm's next day was armed, a one-time alarm switched itself off with no trigger left, the
   same occurrence delivered again at its time did not ring, and an alarm with no trigger was left alone. (Device tests
-  record the ring request instead of starting the real service.)
+  record the ring request instead of starting the real service.) This was the old path, the alarm's own `PendingIntent`
+  sent by the app. The early ring now comes from an `AlarmManager` trigger of its own, and that has not run on the
+  phone.
 - **Smart wake with real tracking**: tracking started with smart wake at 30 minutes and an alarm 31 minutes ahead; the
   tracking screen showed the smart wake line. The phone lay on a desk in an occupied room, which moved it in almost
   every 30 seconds, so no sleep onset was found and smart wake correctly stayed quiet. A real night with an early ring
@@ -498,7 +635,7 @@ These could not be done safely or at all in the development setup. They are the 
 In short, nobody has yet seen on a device: ringing before the first unlock on a phone with a PIN, three-button navigation,
 split screen, Clear all, a 5-press SOS, the lock-screen Emergency dialer during a ring, the restricted-settings steps after
 a browser install, any phone but the one Pixel 6, a TalkBack walkthrough, right-to-left on the new controls, a real
-ring longer than about 13 minutes, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
+ring longer than about 13 minutes, any of the fixes from the bug hunt, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
 the table. What was checked of rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm is under
 "Verified on a real device"; the rest is listed after the table.
 
@@ -538,8 +675,95 @@ the table. What was checked of rotating repeats, the recorded alarm sound, sleep
 | **TalkBack** end to end, and **right-to-left** on the new controls (How hard?, More options, Protection, Focus Tap, the way-out chain) | Content descriptions and large-text/RTL are tested for the older screens and UI tests that pass on the Pixel 6 cover some of the new ones (`FocusTapUiTest` in RTL); a TalkBack walkthrough and an RTL pass over the new controls on the phone were not done |
 | **Headphones / Bluetooth** routing | Policies tested on the JVM; no real headset was connected (see also the row above) |
 | **Tablets and foldables** | Layout adapts by window size; not seen on such hardware |
-| Widgets and tile **placed and interacted with** | Registered, not added to a home screen or tile layout (that would change the owner's launcher) |
+| Widgets and tile **placed and interacted with** | Registered, not added to a home screen or tile layout (that would change the owner's launcher). Because of that nobody saw that Skip next, Undo skip and the list widget's switches did nothing in release builds until the bug hunt read R8's output. The keep rule and the build check are in; a tap on each button in a release build is still to do (see the list below) |
 | Android 17 **background-audio hardening** | On the Pixel 6 it logs `AudioHardening ... would be ignored/muted ... level: full` at ring start while the volume changes and the sound plays (above). A later platform update could enforce more |
+
+### Fixes from the bug hunt: still to check on a device
+
+None of the fixes has run on a phone. The steps below are the ones the fixes need, the most important first. Useful for
+the run: `adb logcat` for crashes (the line to look for in step 2 is "did not then call Service.startForeground"),
+Alarm Health's diagnostics log, and `adb logcat -s SleepTracker Automation`.
+
+**First**
+
+1. **A call during an alarm, phone call.** An Easy alarm (ring timeout 10 minutes) with backup alarms off, 2 minutes
+   ahead. Start a phone call and stay on it for 12 minutes. Expect silence during the call, sound when you hang up, and
+   the ring ending as missed 10 minutes after that, not before.
+   **Call in an app.** The same alarm during a WhatsApp or Telegram voice call. Expect sound after 10 minutes of the
+   call, lasting 10 minutes.
+2. **Two alarms at once.** Two alarms in the same minute; dismiss the first the instant the second fires, a few times.
+   Expect the second to ring every time, and no crash in logcat ("did not then call Service.startForeground").
+3. **The second alarm's screen.** An alarm with a maths mission and a plain alarm one minute later. While the first
+   rings, wait for the second to queue, then finish the mission. The second must appear on its own screen with "Slide to
+   dismiss", ringing, and not be dismissed. Repeat with a timer that runs out during the mission. Then the same pair
+   with the phone locked: after dismissing the first, "You're up" must give way to the second alarm's screen, which must
+   stay for more than 2 seconds.
+4. **The widget buttons, in the release build only.** Next alarm widget: tap Skip next, then Undo skip; the alarm list
+   in the app must follow each tap. Alarm list widget: flip a switch; the alarm must change.
+5. **Smart wake's early ring.** Run `SmartWakeInstrumentedTest`. Then, on Android 12 or later with the app in the
+   background and sleep tracking running, set off smart wake (a 30-minute window; move the phone after ten calm
+   minutes). Expect the ring to start with its own tone, no fallback notification and no new "service start" warning in
+   Alarm Health. The ring should come a few seconds after the request (about 5 s is expected from how `AlarmManager`
+   treats a trigger set for "now"; not observed).
+   **Slept through.** An Easy alarm 20 minutes ahead with smart wake on; let the early ring go untouched. Expect it
+   still ringing at the alarm's own time and ending 10 minutes after that.
+6. **Habits keeping their check-ins.** Run `HabitRepositoryInstrumentedTest`. By hand: tick a habit for today, rename
+   it, then move it with an arrow; the tick and the streak stay.
+
+**Then**
+
+7. **The device tests that are new or changed**, on the one device: `RingTakeoverUiTest`,
+   `AudioResilienceInstrumentedTest` (its new test stays at alarm volume 1), `EngineInstrumentedTest`,
+   `ResilienceInstrumentedTest`, and `RingServiceInstrumentedTest` and `AbuseInstrumentedTest`, which the timeout change
+   touches (`ignoringTheFirstAlarmForeverStillLetsTheSecondRing` was checked by reading only). Then the whole suite.
+8. **The voice.** An alarm with "announce the time" and a mission. Tap Emergency: no speech for the 3 minutes. Use the
+   mission's mute: no speech while muted, and speech back within one repeat interval. With a volume key set to silence:
+   the same.
+9. **The skip and the lock.** A No mercy alarm with a 12-hour lock window. Skip the next ring, wait until that ring has
+   passed and the following one is inside the window, then tap "Clear skip". Expect switching off, editing and deleting
+   to stay refused.
+10. **After an early ring.** Dismiss an early smart wake ring, then look at the widget, the tile and the status-bar
+    alarm icon before the alarm's own time. Expect tomorrow's time. (The alarm's card in the list may still show
+    today's; that is a known limit.)
+11. **Smart wake during the glow.** An alarm with a 30-minute sunrise and a 30-minute smart wake window. Expect the
+    early ring to take over the glow.
+12. **A wrong clock.** With a daily and a one-time alarm set, change the date to five years ago, restart the phone, then
+    switch automatic time back on. Expect no ring, no "missed alarm" notices, and the one-time alarm still on. (This
+    changes the phone's clock, and the device rules at the end of this file allow no system-settings change: it needs
+    the owner's say-so, or another device.)
+13. **A one-time alarm switched on again.** A one-time alarm rings and is dismissed; set the clock back 10 minutes and
+    switch it on. Expect it to ring again at its time. (Same caution as step 12.)
+14. **The torch.** An alarm with "flash the torch when ignored" and a Shake mission, ringing as a backup (ignore the
+    first ring). Do the mission while filming the torch: it must stay at one flash a second.
+15. **Volume back down.** An alarm on "use the phone's alarm volume" with the alarm volume near 40 %. Ignore it for 40
+    seconds until it gets louder, then touch the screen. The alarm volume slider must return to about 40 % while it
+    still rings.
+16. **Headphones.** Set the alarm volume to 3 and start an alarm at a fixed level. Connect earbuds mid-ring and dismiss
+    with them in. The alarm volume must be 3 afterwards, with the earbuds in and after removing them. If the speaker's
+    level is still the ring's, this phone keeps a separate alarm volume per output: that is the known limit, and is
+    worth writing down here.
+17. **The recorder.** In the alarm editor's recorder, tap Record and close the sheet at once, several times. The
+    microphone indicator must go out within a second each time, not after 30 seconds.
+18. **A voice timer and Recents.** With the app closed, set a 10-minute timer by voice, or with `adb shell am start -a
+    android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 600 --ez android.intent.extra.alarm.SKIP_UI
+    true`. Press Back, reopen the app from Recents: still one timer. Repeat with `SET_ALARM`.
+19. **A snooze dismissed from the notification, with sleep tracking.** Start sleep tracking, let an alarm with no
+    mission ring, snooze it, tap Dismiss on the snoozed notification. Tracking should end within a few seconds.
+20. **The same, for automation apps.** With automation events on and a runtime receiver (Tasker's "Intent Received"),
+    do the same snooze and notification Dismiss: exactly one `ALARM_DISMISSED`. Repeat after force-stopping the app
+    during the snooze. Also snooze, let it ring again and dismiss on the ring screen: still exactly one.
+21. **Sleep sounds and a ring.** Play sleep sounds with a personal file and let an alarm ring: the sounds stop, the
+    alarm starts with no audible delay, no crash in logcat.
+22. **The default level through a restore.** Set the default level to Hard, export, restore; a new alarm starts at
+    Hard.
+23. **Hold to dismiss.** A hold-to-dismiss alarm still dismisses on a full hold, and releasing early cancels.
+24. **Android 8.0 only** (a device or emulator): force safe mode (the ring screen's crash counter) and lock the phone;
+    the safe screen must light the display and show over the lock screen.
+
+**Not practical by hand**, so the JVM tests are the only cover: an alarm whose trigger Android lost while the watchdog
+survived (`adb shell cmd alarm` cannot cancel one trigger), a night that cannot be saved (it needs a full disk or a
+broken `sleep.db`), and a backup file with an id near the largest 64-bit number (possible by editing a file, but it was
+not tried).
 
 ### Sleep tracking, sleep sounds, habits and the wake-up report: still to check on a device
 
@@ -596,8 +820,9 @@ app did not open.
 - After dismissing that early ring: no second ring at the alarm's time, the next occurrence of a repeating alarm armed,
   the history showing the alarm's scheduled time, and the night ending as after any dismissal
 - Moving the phone before onset, or outside the window, rings nothing early; with smart wake off nothing changes
-- A test alarm or the sunrise glow already on when the sleeper stirs: no early ring on top; after an early ring and a
-  snooze, no second early ring
+- A test alarm, a timer or another alarm's sunrise glow already on when the sleeper stirs: no early ring on top (the
+  next alarm's own glow no longer stands in the way; see the bug-hunt list above); after an early ring and a snooze, no
+  second early ring
 - Whether the rule of thumb wakes anyone at a sensible moment on real nights, and how often a partner, a pet or a soft
   mattress sets it off; at most once a night
 - TalkBack, font scale 2.0, 360 dp and RTL on the smart wake chips and the "Smart wake on" line of the tracking screen

@@ -29,9 +29,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Smart wake's one way into the alarm: the next alarm's own registered trigger, delivered early through the real
- * AlarmReceiver, trigger handler, ring controller and ring service. The ring must belong to the alarm's real occurrence,
- * and that occurrence must never ring a second time at its own time.
+ * Smart wake's one way into the alarm: an alarm-clock trigger for "now" that carries the next alarm's own time, delivered
+ * by AlarmManager through the real AlarmReceiver, trigger handler and ring controller. The ring must belong to the
+ * alarm's real occurrence, and that occurrence must never ring, or be offered, a second time at its own time.
  */
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
@@ -89,7 +89,8 @@ class SmartWakeInstrumentedTest {
         )
     }
 
-    private fun await(what: String, timeoutMs: Long = 15_000, condition: () -> Boolean) {
+    /** Long enough for AlarmManager: it delivers a trigger set for "now" a few seconds later. */
+    private fun await(what: String, timeoutMs: Long = 40_000, condition: () -> Boolean) {
         val end = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < end) {
             if (condition()) return
@@ -105,7 +106,8 @@ class SmartWakeInstrumentedTest {
         val scheduledAt = scheduler.nextTriggerOf(id)!!
         assertEquals("smart wake looks at this alarm", id, waker.nextAlarm()?.alarm?.id)
 
-        assertTrue("the registered trigger was sent", waker.ringNow(id))
+        assertTrue("the early trigger was registered", waker.ringNow(id, scheduledAt))
+        assertTrue("the alarm's own trigger is still in place while the early one is on its way", pending.isScheduled(TriggerKind.ALARM, id))
         val request = awaitRing(id)
         assertEquals("the ring is for the alarm's own time", scheduledAt, request.scheduledAt)
         assertEquals(RingKind.PRIMARY, request.kind)
@@ -116,12 +118,29 @@ class SmartWakeInstrumentedTest {
         assertTrue("it fired before its time", event.firedAt < scheduledAt)
         assertEquals(AlarmOutcome.RINGING, event.outcome)
         assertTrue("the next occurrence is armed", pending.isScheduled(TriggerKind.ALARM, id))
+        assertTrue("and it is a later one", runtime.registeredTriggers().getValue(id) > scheduledAt)
 
         assertTrue(ring.dismiss())
         await("the ring to end") { store.current == null }
         assertEquals(AlarmOutcome.DISMISSED, history.findOccurrence(id, scheduledAt)!!.outcome)
         // The alarm time comes: the same occurrence delivered again must not ring a second time.
         assertNull("no second ring at the alarm time", ring.onAlarmFired(id, scheduledAt))
+        // Anything that reschedules before that time must not arm or show it again.
+        scheduler.rescheduleAll("test")
+        assertTrue("the time that already rang is not offered again", scheduler.nextTriggerOf(id)!! > scheduledAt)
+        assertTrue(runtime.registeredTriggers().getValue(id) > scheduledAt)
+    }
+
+    @Test fun anEarlyRingAskedForATimeTheAlarmIsNoLongerArmedForDoesNotRing() = runBlocking {
+        val id = alarms.save(quietAlarmIn(20, Alarm.EVERY_DAY_MASK)).also { created += it }
+        scheduler.schedule(id)
+        val scheduledAt = scheduler.nextTriggerOf(id)!!
+        assertFalse("smart wake itself refuses a time the alarm is not armed for", waker.ringNow(id, scheduledAt + 60_000))
+        // The alarm was moved after smart wake asked: the trigger arrives with the old time and is turned away.
+        assertNull(ring.onAlarmFired(id, scheduledAt - 60_000, early = true))
+        assertNull("nothing was recorded", history.findOccurrence(id, scheduledAt - 60_000))
+        assertTrue("the alarm is still armed for its own time", pending.isScheduled(TriggerKind.ALARM, id))
+        assertEquals(scheduledAt, runtime.registeredTriggers()[id])
     }
 
     @Test fun aOneTimeAlarmRungEarlySwitchesItselfOffAndKeepsNoTrigger() = runBlocking {
@@ -129,7 +148,7 @@ class SmartWakeInstrumentedTest {
         scheduler.schedule(id)
         val scheduledAt = scheduler.nextTriggerOf(id)!!
 
-        assertTrue(waker.ringNow(id))
+        assertTrue(waker.ringNow(id, scheduledAt))
         awaitRing(id)
         assertEquals(scheduledAt, history.findOccurrence(id, scheduledAt)!!.scheduledAt)
         assertFalse("a one-time alarm is off once it has rung", alarms.getAlarm(id)!!.enabled)
@@ -141,7 +160,7 @@ class SmartWakeInstrumentedTest {
         val id = alarms.save(quietAlarmIn(20, Alarm.EVERY_DAY_MASK).copy(enabled = false)).also { created += it }
         scheduler.schedule(id)
         assertFalse(pending.isScheduled(TriggerKind.ALARM, id))
-        assertFalse(waker.ringNow(id))
+        assertFalse(waker.ringNow(id, time.nowMillis() + 20 * 60_000L))
         Thread.sleep(1_500)
         assertTrue("nothing asked to ring", starter.requests.none { it.alarmId == id })
     }

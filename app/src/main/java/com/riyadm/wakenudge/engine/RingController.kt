@@ -23,6 +23,7 @@ import com.riyadm.wakenudge.domain.scheduling.AlarmScheduler
 import com.riyadm.wakenudge.domain.scheduling.MissionRotation
 import com.riyadm.wakenudge.domain.scheduling.SnoozePolicy
 import com.riyadm.wakenudge.domain.scheduling.SurfaceRefresher
+import com.riyadm.wakenudge.domain.sleep.SmartWake
 import com.riyadm.wakenudge.engine.notify.Notifier
 import com.riyadm.wakenudge.engine.policy.DenyReason
 import com.riyadm.wakenudge.engine.policy.RingCommand
@@ -113,8 +114,17 @@ class RingController @Inject constructor(
 
     // ---- triggers (from AlarmManager) ----------------------------------------------------------------------
 
-    suspend fun onAlarmFired(alarmId: Long, scheduledAt: Long): RingRequest? = mutex.withLock {
+    /**
+     * The alarm's trigger fired. [early] is smart wake asking for the ring before its time ([TriggerKind.SMART_WAKE]): that
+     * only rings an alarm still armed for exactly [scheduledAt], so a request that arrives after the alarm was moved,
+     * switched off, skipped or rung does nothing, and the alarm's own trigger is left to ring it at its time.
+     */
+    suspend fun onAlarmFired(alarmId: Long, scheduledAt: Long, early: Boolean = false): RingRequest? = mutex.withLock {
         val now = time.nowMillis()
+        if (early && runtime.registeredTriggers()[alarmId] != scheduledAt) {
+            diagnostics.info("Ring", "smart wake for alarm $alarmId@$scheduledAt is out of date; the alarm rings at its own time")
+            return@withLock null
+        }
         runtime.lastFireAt = now
         if (alarmId == RingIds.TEST_ALARM_ID) {
             return@withLock RingRequest(alarmId, -1, scheduledAt, RingKind.TEST)
@@ -162,7 +172,7 @@ class RingController @Inject constructor(
             )
         }
         notifier.cancelUpcoming(alarmId)
-        tryDb("arming backups for alarm $alarmId", Unit) { scheduleBackups(alarm, eventId, now) }
+        tryDb("arming backups for alarm $alarmId", Unit) { scheduleBackups(alarm, eventId, now, ownTime = scheduledAt) }
         diagnostics.info("Ring", "alarm $alarmId fired (scheduled $scheduledAt, late ${now - scheduledAt} ms)")
         RingRequest(alarmId, eventId, scheduledAt, RingKind.PRIMARY)
     }
@@ -191,7 +201,7 @@ class RingController @Inject constructor(
         }
         snapshots[alarmId] = alarm
         if (event != null) tryDb("clearing the snooze of alarm $alarmId", Unit) { history.update(event.copy(snoozeUntil = 0)) }
-        tryDb("arming backups for alarm $alarmId", Unit) { scheduleBackups(alarm, eventId, time.nowMillis()) }
+        tryDb("arming backups for alarm $alarmId", Unit) { scheduleBackups(alarm, eventId, time.nowMillis(), ownTime = event?.scheduledAt ?: 0) }
         RingRequest(alarmId, eventId, event?.scheduledAt ?: time.nowMillis(), RingKind.SNOOZE_RETURN, snoozeCount = event?.snoozeCount ?: 0)
     }
 
@@ -770,8 +780,32 @@ class RingController @Inject constructor(
         if (needsSentinel(s) && now - sentinelArmedAt >= RingIds.SENTINEL_REFRESH_MS) armSentinel(RingIds.SENTINEL_MS)
         if (!heard) return
         val timeout = timeoutOf(s) ?: return
-        if (now - s.lastInteractionAt >= timeout) onRingTimeout(s)
+        if (ignoredFor(s, now, time.nowMillis()) >= timeout) onRingTimeout(s)
     }
+
+    /**
+     * How long the ring has gone unanswered, for its timeout: since the last touch. For a ring that began before the
+     * alarm's own time, nothing before that time counts: smart wake rings an alarm up to half an hour early, and the
+     * alarm's own time stays the latest it can ring, so an early ring that is slept through must still be ringing then and
+     * have its whole timeout after it. Every other ring is judged exactly as before.
+     */
+    private fun ignoredFor(s: RingSession, elapsedNow: Long, wallNow: Long): Long {
+        val sinceTouch = elapsedNow - s.lastInteractionAt
+        if (s.isTimer || s.isTest || !ringsEarly(s.scheduledAt, s.startedAt)) return sinceTouch
+        val sinceOwnTime = wallNow - s.scheduledAt
+        return when {
+            // Its own time is further off than it was when the ring began: the clock was set back. Judged as any other ring.
+            sinceOwnTime < -EARLY_RING_MAX_MS -> sinceTouch
+            sinceOwnTime <= 0 -> 0
+            else -> minOf(sinceTouch, sinceOwnTime)
+        }
+    }
+
+    /**
+     * Whether something happening at [wallAt] for an alarm set for [scheduledAt] is ahead of that time the way smart wake
+     * brings a ring forward. Further ahead than its longest window is a clock that was changed, not an early ring.
+     */
+    private fun ringsEarly(scheduledAt: Long, wallAt: Long): Boolean = scheduledAt - wallAt in 1..EARLY_RING_MAX_MS
 
     /** How long this ring may go ignored before it ends; null for an alarm set to ring until it is dealt with. */
     private fun timeoutOf(s: RingSession): Long? {
@@ -1013,7 +1047,7 @@ class RingController @Inject constructor(
         if (quietForCall(s)) return@withLock
         val now = time.nowMillis()
         val timeout = timeoutOf(s) ?: return@withLock
-        if (time.elapsedMillis() - s.lastInteractionAt < timeout) return@withLock
+        if (ignoredFor(s, time.elapsedMillis(), now) < timeout) return@withLock
         try {
             if (s.isTimer) {
                 resetRungTimer(s.timerId)
@@ -1183,12 +1217,17 @@ class RingController @Inject constructor(
         surfaces.refreshAll()
     }
 
-    private suspend fun scheduleBackups(alarm: Alarm, eventId: Long, firedAt: Long) {
+    /**
+     * [ownTime] is the time the occurrence was set for. A ring that smart wake brought forward counts its backups from
+     * there, not from the early moment: they are for someone who ignored the alarm at its time.
+     */
+    private suspend fun scheduleBackups(alarm: Alarm, eventId: Long, firedAt: Long, ownTime: Long = firedAt) {
         cancelBackups(alarm.id)
         val ao = alarm.antiOversleep
         if (!ao.backupEnabled || ao.backupCount <= 0) return
+        val from = if (ringsEarly(ownTime, firedAt)) ownTime else firedAt
         val times = (1..ao.backupCount.coerceAtMost(RingIds.MAX_BACKUPS)).map { i ->
-            val at = firedAt + ao.backupDelayMinutes.coerceAtLeast(1) * 60_000L * i
+            val at = from + ao.backupDelayMinutes.coerceAtLeast(1) * 60_000L * i
             pending.setAlarmClock(TriggerKind.BACKUP, alarm.id, at, index = i, eventId = eventId)
             at
         }
@@ -1290,6 +1329,9 @@ class RingController @Inject constructor(
 
     private companion object {
         const val SUNRISE_GRACE_MINUTES = 10
+
+        /** The furthest ahead of its own time a ring can be and still be smart wake's doing; a minute of slack on its longest window. */
+        const val EARLY_RING_MAX_MS = (SmartWake.MAX_WINDOW_MINUTES + 1) * 60_000L
         const val STALE_RING_MS = 60 * 60_000L
 
         /** Two years of wake-ups: far more than the morning dashboard shows, and a backup stays well under its size limit. */

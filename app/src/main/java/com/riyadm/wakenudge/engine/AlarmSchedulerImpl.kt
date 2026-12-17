@@ -99,7 +99,7 @@ class AlarmSchedulerImpl @Inject constructor(
                 val live = alarm.copy(skipEpochDay = alarm.skipEpochDay?.takeIf { it >= today })
                 // Tidying a stale "skip" is bookkeeping; if it cannot be written the alarm is still planned.
                 if (alarm.skipEpochDay != null && live.skipEpochDay == null) step("clearing the stale skip of alarm ${alarm.id}") { alarms.setSkipDay(alarm.id, null) }
-                calculator.next(live, now, ctx.forAlarm(alarm))?.let { plans += alarm to it }
+                nextRing(live, now, ctx)?.let { plans += alarm to it }
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 failures++
@@ -318,14 +318,35 @@ class AlarmSchedulerImpl @Inject constructor(
         val ctx = contextProvider.load()
         val now = time.now()
         return alarms.getAlarms()
-            .mapNotNull { a -> calculator.next(a, now, ctx.forAlarm(a))?.let { NextAlarm(a, it) } }
+            .mapNotNull { a -> nextRing(a, now, ctx)?.let { NextAlarm(a, it) } }
             .minByOrNull { it.at.toInstant() }
     }
 
     override suspend fun nextTriggerOf(alarmId: Long): Long? {
         val alarm = alarms.getAlarm(alarmId) ?: return null
         val now = time.now()
-        return calculator.next(alarm, now, contextProvider.load().forAlarm(alarm))?.toInstant()?.toEpochMilli()
+        return nextRing(alarm, now, contextProvider.load())?.toInstant()?.toEpochMilli()
+    }
+
+    /**
+     * The alarm's next ring from [from], passing over an occurrence that has already rung. Smart wake rings an alarm up to
+     * half an hour before its time, and the calculator, which only knows the clock, would name that time again until it
+     * came: the widgets and the system's next-alarm icon showed it, and a reschedule in between armed it once more with
+     * its sunrise glow and its heads-up, for a ring that was not going to happen.
+     *
+     * Only a time whose trigger the engine would turn away as a duplicate is passed over (the same test as
+     * `RingController.onAlarmFired`: the occurrence is closed, on screen, or snoozed), so this never takes a ring away.
+     * A one-time alarm is left alone: it switches itself off when it rings, so one that is on was switched on again and
+     * is meant to ring. When the history cannot be read the time stands.
+     */
+    private suspend fun nextRing(alarm: Alarm, from: ZonedDateTime, ctx: LoadedSchedulingContext): ZonedDateTime? {
+        val next = calculator.next(alarm, from, ctx.forAlarm(alarm)) ?: return null
+        if (!alarm.isRepeating) return next
+        val at = next.toInstant().toEpochMilli()
+        val rang = guarded("looking up whether alarm ${alarm.id} already rang", null) { history.findOccurrence(alarm.id, at) } ?: return next
+        val onScreen = sessions.current?.alarm?.id == alarm.id
+        val handled = rang.outcome != AlarmOutcome.RINGING || onScreen || rang.snoozeUntil > time.nowMillis()
+        return if (handled) calculator.next(alarm, next.plusSeconds(1), ctx.forAlarm(alarm)) else next
     }
 
     override fun dropUpcomingNotice(alarmId: Long) = notifier.cancelUpcoming(alarmId)
@@ -364,7 +385,7 @@ class AlarmSchedulerImpl @Inject constructor(
         val today = now.toLocalDate().toEpochDay()
         if (alarm.skipEpochDay != null && alarm.skipEpochDay < today) step("clearing the stale skip of alarm ${alarm.id}") { alarms.setSkipDay(alarm.id, null) }
 
-        val next = calculator.next(alarm.copy(skipEpochDay = alarm.skipEpochDay?.takeIf { it >= today }), now, ctx.forAlarm(alarm))
+        val next = nextRing(alarm.copy(skipEpochDay = alarm.skipEpochDay?.takeIf { it >= today }), now, ctx)
             ?: return null
         val at = next.toInstant().toEpochMilli()
         if (!pending.setAlarmClock(TriggerKind.ALARM, alarm.id, at)) {

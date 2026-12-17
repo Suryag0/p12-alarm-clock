@@ -46,6 +46,8 @@ class TriggerHandler @Inject constructor(
             TriggerKind.BATTERY_CHECK -> if (index == TonightCheckPolicy.REARM_INDEX) tonight.rearmBeforeAlarm() else tonight.run()
             TriggerKind.RING_RETRY -> ring.onRetry(id, eventId, at, RingRetry.kindOf(index), RingRetry.attemptOf(index))?.let(launcher::start)
             TriggerKind.RING_SENTINEL -> ring.onSentinelFired()?.let(launcher::start)
+            // The alarm's own occurrence, rung before its time. The engine rings it only if the alarm is still armed for `at`.
+            TriggerKind.SMART_WAKE -> ringing(RingKind.PRIMARY, id, at, eventId) { ring.onAlarmFired(id, at, early = true) }
             TriggerKind.WATCHDOG -> {
                 runtime.lastWatchdogAt = time.nowMillis()
                 scheduler.rescheduleAll("watchdog")

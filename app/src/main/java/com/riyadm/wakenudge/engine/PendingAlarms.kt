@@ -38,6 +38,12 @@ enum class TriggerKind {
     BATTERY_CHECK,
     /** Fires every 30 s while a ring is on, so a ring killed without warning is brought back from its saved state. */
     RING_SENTINEL,
+    /**
+     * Smart wake bringing an alarm's ring forward: set for "now", carrying the alarm's own time. It goes through
+     * AlarmManager so that it arrives the way the alarm itself would, with the system's leave to start the ring service
+     * from the background. The alarm's own trigger stays registered for its time.
+     */
+    SMART_WAKE,
 }
 
 object Triggers {
@@ -169,21 +175,6 @@ class PendingAlarms @Inject constructor(
     }
 
     fun isScheduled(kind: TriggerKind, id: Long, index: Int = 0): Boolean = existing(kind, id, index) != null
-
-    /**
-     * Delivers a registered trigger now, with exactly the extras it was registered with, as if the OS had fired it early.
-     * The registration itself stays in place, so if this delivery is lost the trigger still fires at its time. Returns
-     * false when no such trigger is registered or the delivery was refused.
-     */
-    fun sendNow(kind: TriggerKind, id: Long, index: Int = 0): Boolean {
-        val operation = existing(kind, id, index) ?: return false
-        return try {
-            operation.send()
-            true
-        } catch (t: Exception) {
-            false
-        }
-    }
 
     /** The system's idea of the next alarm clock (from any app), for diagnostics. */
     fun systemNextAlarmClock(): AlarmManager.AlarmClockInfo? = alarmManager.nextAlarmClock

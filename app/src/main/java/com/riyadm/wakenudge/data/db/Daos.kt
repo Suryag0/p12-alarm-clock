@@ -32,8 +32,13 @@ interface AlarmDao {
     @Query("UPDATE alarms SET enabled = :enabled, updatedAt = :now WHERE id = :id")
     suspend fun setEnabled(id: Long, enabled: Boolean, now: Long)
 
-    @Query("UPDATE alarms SET skipEpochDay = :epochDay, updatedAt = :now WHERE id = :id")
-    suspend fun setSkipDay(id: Long, epochDay: Long?, now: Long)
+    /**
+     * Deliberately leaves `updatedAt` alone. A skip is not an edit of the alarm, and that stamp is what opens the short
+     * grace in which a just-saved alarm can still be changed inside its lock window: stamping here let "Clear skip", or the
+     * scheduler tidying away a skip whose day had passed, unlock an alarm that was about to ring.
+     */
+    @Query("UPDATE alarms SET skipEpochDay = :epochDay WHERE id = :id")
+    suspend fun setSkipDay(id: Long, epochDay: Long?)
 
     @Query("UPDATE alarms SET groupId = NULL WHERE groupId = :groupId")
     suspend fun detachGroup(groupId: Long)

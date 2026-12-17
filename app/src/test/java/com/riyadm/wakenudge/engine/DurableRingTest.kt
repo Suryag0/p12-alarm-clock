@@ -950,9 +950,11 @@ class DurableRingTest {
         assertEquals(listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK), RingServiceTypes.candidates(33))
     }
 
-    @Test fun `the sentinel is a new trigger kind added last, so nothing already stored changes meaning`() {
-        assertEquals(TriggerKind.RING_SENTINEL, TriggerKind.entries.last())
+    @Test fun `new trigger kinds are added after the ones before them, so nothing already stored changes meaning`() {
+        // The sentinel came after everything older, and smart wake's trigger after the sentinel.
+        assertEquals(listOf(TriggerKind.RING_SENTINEL, TriggerKind.SMART_WAKE), TriggerKind.entries.takeLast(2))
         assertEquals(TriggerKind.RING_SENTINEL, Triggers.kindOf(Triggers.action(TriggerKind.RING_SENTINEL)))
+        assertEquals(TriggerKind.SMART_WAKE, Triggers.kindOf(Triggers.action(TriggerKind.SMART_WAKE)))
     }
 
     // ---- how the last process ended -------------------------------------------------------------------------------

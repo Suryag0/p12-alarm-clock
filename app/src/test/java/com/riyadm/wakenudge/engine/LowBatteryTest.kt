@@ -82,7 +82,7 @@ class LowBatteryTriggerTest {
             scheduler, notifier, memory, pending, RingSessionStore(), runtime, clock, SilentLog(), BatteryGauge { reading }, health,
             mockk<MissionProbe> { every { readiness(any()) } returns MissionReadiness() },
         )
-        return TriggerHandler(mockk(relaxed = true), mockk(relaxed = true), RingStarter { }, scheduler, notifier, memory, runtime, clock, SilentLog(), tonight)
+        return TriggerHandler(mockk(relaxed = true), mockk(relaxed = true), RingStarter { }, scheduler, notifier, memory, runtime, clock, SilentLog(), tonight, mockk(relaxed = true))
     }
 
     private fun trigger(): Intent = mockk {

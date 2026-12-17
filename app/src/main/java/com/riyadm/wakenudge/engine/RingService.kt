@@ -74,6 +74,7 @@ class RingService : Service() {
     @Inject lateinit var locks: RingWakeLocks
     @Inject lateinit var rescue: RingCrashGuard
     @Inject lateinit var calls: CallWatcher
+    @Inject lateinit var starts: RingStarts
 
     // A coroutine that fails must not take the process (and so the alarm) down with it: log it and carry on.
     private val scope = CoroutineScope(
@@ -96,11 +97,20 @@ class RingService : Service() {
     /** Whether the ring is quiet for an Emergency pause or a call: no sound and no vibration, but it is still on. */
     private var quiet = false
 
+    /** Whether the ring makes no sound right now ([RingSilence.silenced]); the voice announcement says nothing while it is. */
+    private var soundOff = false
+
     /** Foreground types the system refused this service; one that said no is not asked again on every notification. */
     private val refusedTypes = mutableSetOf<Int>()
 
-    /** Starts whose ring has not been looked up yet. Main thread only. While one is in flight the service must not stop. */
-    private var startsInFlight = 0
+    /**
+     * Starts that have arrived and whose ring has not begun yet. Main thread only. While one is in flight the service must
+     * not stop; [RingStarts] says the same for a start that has not arrived yet.
+     */
+    private val starting = ArrayList<RingRequest>()
+
+    /** Looks again once a start the service stayed up for has had its time to arrive. */
+    private var idleCheck: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -108,6 +118,8 @@ class RingService : Service() {
         // Must reach startForeground() immediately, whatever else happens.
         val safeMode = runCatching { CrashRescuePolicy.safeMode(runtime.ringCrashTimes(), time.nowMillis()) }.getOrDefault(false)
         val promoted = goForeground(notifier.ringPlaceholder(safeMode))
+        // This start has arrived: from here on it is counted in [starting], in this same turn of the main thread.
+        intent?.let { starts.settled(it.getLongExtra(EXTRA_START_TOKEN, RingStarts.NO_TOKEN)) }
         val request = intent?.takeIf { it.action == ACTION_BEGIN }?.toRequest()
         if (request == null) {
             locks.releaseHandoff()
@@ -124,12 +136,12 @@ class RingService : Service() {
         // checked against the history first.
         val redelivered = flags and START_FLAG_REDELIVERY != 0
         val check = redelivered || request.eventId > 0
-        startsInFlight++
+        starting += request
         scope.launch {
             val session = try {
                 controller.begin(request, onlyIfUnhandled = check)
             } finally {
-                startsInFlight--
+                starting -= request
             }
             if (session == null) {
                 diagnostics.warn("Service", "no session for $request")
@@ -296,8 +308,18 @@ class RingService : Service() {
      * change of its own.
      */
     private fun applyQuiet(s: RingSession, now: Long) {
-        val paused = (s.pausedAt(now) && s.pauseSilences) || runCatching { calls.keepsQuiet(s.startedAt * 31 + s.alarm.id) }.getOrDefault(false)
-        guard("silencing") { audio.setSilenced(paused || s.silencedUntil > now) }
+        val byCall = runCatching { calls.keepsQuiet(CallPause.keyOf(s.eventId, s.startedAt, s.alarm.id)) }.getOrDefault(false)
+        // The controller has to know: a ring nobody can hear must not run out, and its timeout starts again after the call.
+        guard("telling the controller about a call") { controller.noteCallQuiet(RingTarget.of(s), byCall) }
+        val paused = RingSilence.paused(s, now, byCall)
+        val silenced = RingSilence.silenced(s, now, byCall)
+        guard("silencing") { audio.setSilenced(silenced) }
+        if (silenced != soundOff) {
+            soundOff = silenced
+            // Text-to-speech plays on the alarm stream at the stream's volume, which silencing the player does not touch:
+            // what is being said is cut off here, and the announcement loop says nothing more until the sound is back.
+            if (silenced) guard("silencing the voice") { hushVoice() }
+        }
         if (paused == quiet) return
         quiet = paused
         guard("vibration") {
@@ -338,20 +360,33 @@ class RingService : Service() {
         store.current.let { it != null && it.alarm.id == s.alarm.id && it.eventId == s.eventId }
 
     private fun startVoice(s: RingSession) {
-        voice = VoiceAnnouncer(
-            context = this,
-            onSpeaking = { speaking -> audio.setDucked(speaking) },
-            onProblem = { diagnostics.warn("Voice", it) },
-        )
+        voice = newAnnouncer()
         voiceJob = scope.launch {
             val appSettings = settings.current()
             val is24 = TimeText.is24Hour(this@RingService, appSettings.timeFormat)
-            delay(VOICE_FIRST_DELAY_MS)
-            while (isActive) {
-                voice?.speak(announcementFor(s, is24))
-                delay(s.alarm.voice.repeatSeconds.coerceAtLeast(10) * 1_000L)
-            }
+            AnnouncementLoop(
+                firstDelayMs = VOICE_FIRST_DELAY_MS,
+                repeatMs = s.alarm.voice.repeatSeconds.coerceAtLeast(10) * 1_000L,
+                // Kept up to date by applyQuiet, on every change of the ring and once a second.
+                quiet = { soundOff },
+            ) {
+                // The engine was let go when the ring last went quiet (hushVoice); it comes back with the first word after.
+                val announcer = voice ?: newAnnouncer().also { voice = it }
+                announcer.speak(announcementFor(s, is24))
+            }.run()
         }
+    }
+
+    private fun newAnnouncer() = VoiceAnnouncer(
+        context = this,
+        onSpeaking = { speaking -> audio.setDucked(speaking) },
+        onProblem = { diagnostics.warn("Voice", it) },
+    )
+
+    /** Stops what is being said. The announcer has no way to stop one utterance, so it is shut down and made again when needed. */
+    private fun hushVoice() {
+        voice?.shutdown()
+        voice = null
     }
 
     private fun announcementFor(s: RingSession, is24: Boolean): String {
@@ -503,20 +538,29 @@ class RingService : Service() {
         ringingStarted = false
         lastIntensified = false
         quiet = false
+        soundOff = false
     }
 
     private fun shutdown() {
         // A ring that just ended can coincide with a new one arriving (by default the ring timeout and the backup fall
         // due in the same second). Stopping the service then would take the new ring down with it, unrescued.
-        if (startsInFlight > 0) {
+        // The new ring's start may also not have reached onStartCommand yet: stopping now would destroy the service with
+        // that start still queued, lose its ring, and leave Android waiting for a startForeground that never comes.
+        val onItsWay = starting.isEmpty() && starts.anyOnTheWay(time.elapsedMillis())
+        if (starting.isNotEmpty() || onItsWay) {
             stopSounds()
             observer?.cancel()
             ticker?.cancel()
             observer = null
             ticker = null
             diagnostics.info("Service", "a ring ended while another was starting; staying up for it")
+            // A start that has arrived ends in a ring or in a shutdown of its own. One still on its way normally does too,
+            // but if it never arrives nothing would come back here, so the service looks again once it has had its time.
+            if (onItsWay) shutDownLaterIfStillIdle()
             return
         }
+        idleCheck?.cancel()
+        idleCheck = null
         stoppedOnPurpose = true
         stopSounds()
         calls.stop()
@@ -530,9 +574,22 @@ class RingService : Service() {
         stopSelf()
     }
 
+    private fun shutDownLaterIfStillIdle() {
+        idleCheck?.cancel()
+        idleCheck = scope.launch {
+            delay(RingStarts.GRACE_MS + 500)
+            idleCheck = null
+            if (store.current == null && starting.isEmpty() && observer == null) shutdown()
+        }
+    }
+
     override fun onDestroy() {
         val interrupted = !stoppedOnPurpose
         val session = store.current
+        // Rings whose start had arrived but had not begun: cancelling the scope below takes them with it, and nothing
+        // else knows about them yet (no session, no saved ring). They come back from an alarm trigger, which rings only
+        // what is still unhandled.
+        val cutOff = if (interrupted) starting.toList() else emptyList()
         foregroundType = 0
         scope.cancel()
         runCatching { calls.stop() }
@@ -548,6 +605,11 @@ class RingService : Service() {
             store.set(null)
             runtime.activeAlarmId = -1
             runtime.activeEventId = -1
+        }
+        for (request in cutOff) {
+            // The ring that was on is rescued above; a second trigger for it would only be turned away.
+            if (session != null && session.alarm.id == request.alarmId) continue
+            runCatching { rescue.retrySoon(request, "ring service destroyed while this ring was starting") }
         }
         super.onDestroy()
     }
@@ -581,6 +643,9 @@ class RingService : Service() {
         const val EXTRA_PHASE = "phase"
         const val EXTRA_TIMER_ID = "timer_id"
         const val EXTRA_ATTEMPT = "attempt"
+
+        /** [RingStarts]' token for this start; absent on a start that did not come through the launcher. */
+        const val EXTRA_START_TOKEN = "start_token"
 
         /** The service type in use, or 0; what `dumpsys` would show, for tests. */
         @Volatile internal var foregroundType = 0

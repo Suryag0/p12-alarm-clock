@@ -38,8 +38,8 @@ enum class CallMode {
 
 /**
  * Whether a call keeps the alarm quiet. A phone call, or one ringing in, does so for as long as it lasts: the alarm never
- * covers a call. A call in an app could be started by anyone to silence the alarm, so it quiets one ring for at most
- * [COMMUNICATION_BUDGET_MS] in all. Pure: the caller says what the phone is doing and when.
+ * covers a call. A call in an app could be started by anyone to silence the alarm, so it quiets one occurrence of an alarm
+ * (see [keyOf]) for at most [COMMUNICATION_BUDGET_MS] in all. Pure: the caller says what the phone is doing and when.
  */
 class CallPause {
     private var ringKey = Long.MIN_VALUE
@@ -76,6 +76,15 @@ class CallPause {
 
     companion object {
         const val COMMUNICATION_BUDGET_MS = 10 * 60_000L
+
+        /**
+         * Which budget a ring draws on. Every ring of one occurrence (the first, its backups, a snooze coming back, a ring
+         * back from a restart) shares one, by its history row: keyed by when the ring started, a backup got a fresh ten
+         * minutes and could stay as quiet as the ring before it. A ring with no row (a timer, the test alarm, a ring whose
+         * history could not be written) has its own; those keys are negative, so they are never taken for a row.
+         */
+        fun keyOf(eventId: Long, startedAt: Long, alarmId: Long): Long =
+            if (eventId > 0) eventId else -(startedAt.coerceAtLeast(0) * 31 + (alarmId and 0xFF)) - 1
 
         /** A gap longer than this between two looks (the service was busy, the CPU slept) counts for no more. */
         private const val MAX_STEP_MS = 5_000L

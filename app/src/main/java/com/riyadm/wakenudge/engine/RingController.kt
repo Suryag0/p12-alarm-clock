@@ -23,6 +23,7 @@ import com.riyadm.wakenudge.domain.scheduling.AlarmScheduler
 import com.riyadm.wakenudge.domain.scheduling.MissionRotation
 import com.riyadm.wakenudge.domain.scheduling.SnoozePolicy
 import com.riyadm.wakenudge.domain.scheduling.SurfaceRefresher
+import com.riyadm.wakenudge.domain.sleep.SmartWake
 import com.riyadm.wakenudge.engine.notify.Notifier
 import com.riyadm.wakenudge.engine.policy.DenyReason
 import com.riyadm.wakenudge.engine.policy.RingCommand
@@ -108,10 +109,22 @@ class RingController @Inject constructor(
     /** On the elapsed clock; when the sentinel was last pushed forward. */
     @Volatile private var sentinelArmedAt = 0L
 
+    /** The ring a call is keeping quiet right now, as the ring service last reported it; null when none. */
+    @Volatile private var quietForCall: RingTarget? = null
+
     // ---- triggers (from AlarmManager) ----------------------------------------------------------------------
 
-    suspend fun onAlarmFired(alarmId: Long, scheduledAt: Long): RingRequest? = mutex.withLock {
+    /**
+     * The alarm's trigger fired. [early] is smart wake asking for the ring before its time ([TriggerKind.SMART_WAKE]): that
+     * only rings an alarm still armed for exactly [scheduledAt], so a request that arrives after the alarm was moved,
+     * switched off, skipped or rung does nothing, and the alarm's own trigger is left to ring it at its time.
+     */
+    suspend fun onAlarmFired(alarmId: Long, scheduledAt: Long, early: Boolean = false): RingRequest? = mutex.withLock {
         val now = time.nowMillis()
+        if (early && runtime.registeredTriggers()[alarmId] != scheduledAt) {
+            diagnostics.info("Ring", "smart wake for alarm $alarmId@$scheduledAt is out of date; the alarm rings at its own time")
+            return@withLock null
+        }
         runtime.lastFireAt = now
         if (alarmId == RingIds.TEST_ALARM_ID) {
             return@withLock RingRequest(alarmId, -1, scheduledAt, RingKind.TEST)
@@ -140,10 +153,24 @@ class RingController @Inject constructor(
             diagnostics.warn("Ring", "trigger for disabled alarm $alarmId ignored")
             return@withLock null
         }
+        if (ClockJumps.implausiblyLate(scheduledAt, now)) {
+            // Armed under a clock that was wrong (a phone that booted with its date reset, then got the real time, has
+            // every alarm delivered at once). Ringing it would be a ring out of nowhere, and treating it as this alarm's
+            // occurrence would switch a one-time alarm off before the morning it was set for. It is armed again from now.
+            diagnostics.warn("Ring", "trigger for alarm $alarmId is ${(now - scheduledAt) / 86_400_000L} days late: the clock was wrong; arming it again instead of ringing")
+            tryDb("arming alarm $alarmId again after a clock change", Unit) { scheduler.schedule(alarmId) }
+            return@withLock null
+        }
         snapshots[alarmId] = alarm
         tryDb("re-arming after alarm $alarmId fired", Unit) { afterFire(alarm, scheduledAt) }
 
-        val existing = tryDb("looking up alarm $alarmId's history", null) { history.findOccurrence(alarmId, scheduledAt) }
+        val found = tryDb("looking up alarm $alarmId's history", null) { history.findOccurrence(alarmId, scheduledAt) }
+        // A one-time alarm switches itself off as it fires, so one that got this far was switched on again by the user
+        // after that ring was over (the clock was set back, or smart wake had rung it early): it is a ring of its own, not
+        // a replay. A repeating alarm armed for a time that already rang is a replay, and stays one.
+        val rungBefore = found != null && !alarm.isRepeating && found.outcome != AlarmOutcome.RINGING
+        if (rungBefore) diagnostics.info("Ring", "one-time alarm $alarmId was switched on again for a time it already rang at; ringing it")
+        val existing = found.takeUnless { rungBefore }
         if (existing != null) {
             // Already handled, already on screen, or deliberately snoozed: a replayed trigger must not ring again.
             val onScreen = store.current?.alarm?.id == alarmId
@@ -159,7 +186,7 @@ class RingController @Inject constructor(
             )
         }
         notifier.cancelUpcoming(alarmId)
-        tryDb("arming backups for alarm $alarmId", Unit) { scheduleBackups(alarm, eventId, now) }
+        tryDb("arming backups for alarm $alarmId", Unit) { scheduleBackups(alarm, eventId, now, ownTime = scheduledAt) }
         diagnostics.info("Ring", "alarm $alarmId fired (scheduled $scheduledAt, late ${now - scheduledAt} ms)")
         RingRequest(alarmId, eventId, scheduledAt, RingKind.PRIMARY)
     }
@@ -188,7 +215,7 @@ class RingController @Inject constructor(
         }
         snapshots[alarmId] = alarm
         if (event != null) tryDb("clearing the snooze of alarm $alarmId", Unit) { history.update(event.copy(snoozeUntil = 0)) }
-        tryDb("arming backups for alarm $alarmId", Unit) { scheduleBackups(alarm, eventId, time.nowMillis()) }
+        tryDb("arming backups for alarm $alarmId", Unit) { scheduleBackups(alarm, eventId, time.nowMillis(), ownTime = event?.scheduledAt ?: 0) }
         RingRequest(alarmId, eventId, event?.scheduledAt ?: time.nowMillis(), RingKind.SNOOZE_RETURN, snoozeCount = event?.snoozeCount ?: 0)
     }
 
@@ -665,9 +692,16 @@ class RingController @Inject constructor(
         store.update { s -> calmed(s, now).let { if (now - it.lastProgressAt < 1_000) it else it.copy(lastProgressAt = now) } }
     }
 
+    /**
+     * At most one new session a second while nothing but the time of the last touch would change. A backup ring, or one back
+     * from a restart, stays at full strength however it is touched, and used to be written anew on every call: in a shake
+     * or squat mission that is every accelerometer sample, some fifty a second, each waking everything that watches the
+     * ring. A touch that calms an escalated ring is still written at once.
+     */
     private fun calmed(s: RingSession, now: Long): RingSession {
-        if (now - s.lastInteractionAt < 1_000 && !s.intensified) return s
-        return s.copy(lastInteractionAt = now, intensified = s.kind == RingKind.BACKUP || s.resumes > 0)
+        val staysLoud = s.kind == RingKind.BACKUP || s.resumes > 0
+        if (now - s.lastInteractionAt < 1_000 && s.intensified == staysLoud) return s
+        return s.copy(lastInteractionAt = now, intensified = staysLoud)
     }
 
     /** A volume key set to silence the alarm for a moment. It spends the same budget as the mute in a mission. */
@@ -712,6 +746,27 @@ class RingController @Inject constructor(
         if (advanced) store.current?.let(::rememberRing)
     }
 
+    /**
+     * The ring service says whether a call is keeping the ring [target] quiet (see [CallWatcher]). A ring that is quiet for a
+     * call has not been heard, so it does not run out and is not counted as ignored; when the call ends its timeout starts
+     * afresh, as after an Emergency pause. Without this an alarm could time out in silence during a call, and its backups
+     * after it, and never make a sound. Cheap to call every second: it writes only when something changed.
+     */
+    fun noteCallQuiet(target: RingTarget, quiet: Boolean) {
+        val was = quietForCall
+        if (quiet) {
+            if (was != target) quietForCall = target
+            return
+        }
+        if (was == null) return
+        quietForCall = null
+        if (was != target) return
+        val now = time.elapsedMillis()
+        store.update { s -> if (target.matches(s)) s.copy(lastInteractionAt = now) else s }
+    }
+
+    private fun quietForCall(s: RingSession): Boolean = quietForCall?.matches(s) == true
+
     /** Called about once a second by the service while a session is active. */
     suspend fun tick() {
         val s = store.current ?: return
@@ -735,16 +790,43 @@ class RingController @Inject constructor(
             }
             return
         }
-        if (!s.intensified && s.alarm.volume.escalateWhenIgnored && !s.isTimer &&
+        // Quiet for a call, nobody has heard this ring: it is neither being ignored nor running out. The sentinel still moves.
+        val heard = !quietForCall(s)
+        if (heard && !s.intensified && s.alarm.volume.escalateWhenIgnored && !s.isTimer &&
             now - s.lastInteractionAt >= RingIds.INACTIVITY_ESCALATION_MS
         ) {
             store.update { it.copy(intensified = true) }
             diagnostics.info("Ring", "alarm ${s.alarm.id} ignored for 40 s: intensifying")
         }
         if (needsSentinel(s) && now - sentinelArmedAt >= RingIds.SENTINEL_REFRESH_MS) armSentinel(RingIds.SENTINEL_MS)
+        if (!heard) return
         val timeout = timeoutOf(s) ?: return
-        if (now - s.lastInteractionAt >= timeout) onRingTimeout(s)
+        if (ignoredFor(s, now, time.nowMillis()) >= timeout) onRingTimeout(s)
     }
+
+    /**
+     * How long the ring has gone unanswered, for its timeout: since the last touch. For a ring that began before the
+     * alarm's own time, nothing before that time counts: smart wake rings an alarm up to half an hour early, and the
+     * alarm's own time stays the latest it can ring, so an early ring that is slept through must still be ringing then and
+     * have its whole timeout after it. Every other ring is judged exactly as before.
+     */
+    private fun ignoredFor(s: RingSession, elapsedNow: Long, wallNow: Long): Long {
+        val sinceTouch = elapsedNow - s.lastInteractionAt
+        if (s.isTimer || s.isTest || !ringsEarly(s.scheduledAt, s.startedAt)) return sinceTouch
+        val sinceOwnTime = wallNow - s.scheduledAt
+        return when {
+            // Its own time is further off than it was when the ring began: the clock was set back. Judged as any other ring.
+            sinceOwnTime < -EARLY_RING_MAX_MS -> sinceTouch
+            sinceOwnTime <= 0 -> 0
+            else -> minOf(sinceTouch, sinceOwnTime)
+        }
+    }
+
+    /**
+     * Whether something happening at [wallAt] for an alarm set for [scheduledAt] is ahead of that time the way smart wake
+     * brings a ring forward. Further ahead than its longest window is a clock that was changed, not an early ring.
+     */
+    private fun ringsEarly(scheduledAt: Long, wallAt: Long): Boolean = scheduledAt - wallAt in 1..EARLY_RING_MAX_MS
 
     /** How long this ring may go ignored before it ends; null for an alarm set to ring until it is dealt with. */
     private fun timeoutOf(s: RingSession): Long? {
@@ -982,9 +1064,11 @@ class RingController @Inject constructor(
     private suspend fun onRingTimeout(seen: RingSession) = mutex.withLock {
         val s = store.current ?: return@withLock
         if (!RingTarget.of(seen).matches(s) || refused(s, RingCommand.Timeout, RingProof.None)) return@withLock
+        // A call began between the tick's look and this one.
+        if (quietForCall(s)) return@withLock
         val now = time.nowMillis()
         val timeout = timeoutOf(s) ?: return@withLock
-        if (time.elapsedMillis() - s.lastInteractionAt < timeout) return@withLock
+        if (ignoredFor(s, time.elapsedMillis(), now) < timeout) return@withLock
         try {
             if (s.isTimer) {
                 resetRungTimer(s.timerId)
@@ -1109,11 +1193,14 @@ class RingController @Inject constructor(
      */
     private fun releaseSession(s: RingSession) {
         snapshots.remove(s.alarm.id)
+        if (quietForCall(s)) quietForCall = null
         notifier.cancelRing()
     }
 
     private fun finishSession(s: RingSession) {
         snapshots.remove(s.alarm.id)
+        // A later ring with the same ids (a test alarm, a timer started again) must not start out as "quiet for a call".
+        if (quietForCall(s)) quietForCall = null
         synchronized(recordLock) {
             store.set(null)
             // Only a real ring has a record. A timer or a sunrise glow ending says nothing about a ring left behind.
@@ -1151,12 +1238,17 @@ class RingController @Inject constructor(
         surfaces.refreshAll()
     }
 
-    private suspend fun scheduleBackups(alarm: Alarm, eventId: Long, firedAt: Long) {
+    /**
+     * [ownTime] is the time the occurrence was set for. A ring that smart wake brought forward counts its backups from
+     * there, not from the early moment: they are for someone who ignored the alarm at its time.
+     */
+    private suspend fun scheduleBackups(alarm: Alarm, eventId: Long, firedAt: Long, ownTime: Long = firedAt) {
         cancelBackups(alarm.id)
         val ao = alarm.antiOversleep
         if (!ao.backupEnabled || ao.backupCount <= 0) return
+        val from = if (ringsEarly(ownTime, firedAt)) ownTime else firedAt
         val times = (1..ao.backupCount.coerceAtMost(RingIds.MAX_BACKUPS)).map { i ->
-            val at = firedAt + ao.backupDelayMinutes.coerceAtLeast(1) * 60_000L * i
+            val at = from + ao.backupDelayMinutes.coerceAtLeast(1) * 60_000L * i
             pending.setAlarmClock(TriggerKind.BACKUP, alarm.id, at, index = i, eventId = eventId)
             at
         }
@@ -1258,6 +1350,9 @@ class RingController @Inject constructor(
 
     private companion object {
         const val SUNRISE_GRACE_MINUTES = 10
+
+        /** The furthest ahead of its own time a ring can be and still be smart wake's doing; a minute of slack on its longest window. */
+        const val EARLY_RING_MAX_MS = (SmartWake.MAX_WINDOW_MINUTES + 1) * 60_000L
         const val STALE_RING_MS = 60 * 60_000L
 
         /** Two years of wake-ups: far more than the morning dashboard shows, and a backup stays well under its size limit. */

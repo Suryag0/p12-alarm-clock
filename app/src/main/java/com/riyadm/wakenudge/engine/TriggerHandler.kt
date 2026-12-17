@@ -24,6 +24,7 @@ class TriggerHandler @Inject constructor(
     private val time: TimeSource,
     private val diagnostics: DiagnosticsLog,
     private val tonight: TonightCheck,
+    private val recovery: MissedAlarmRecovery,
 ) {
     suspend fun handle(intent: Intent) {
         val kind = Triggers.kindOf(intent.action) ?: return
@@ -46,11 +47,18 @@ class TriggerHandler @Inject constructor(
             TriggerKind.BATTERY_CHECK -> if (index == TonightCheckPolicy.REARM_INDEX) tonight.rearmBeforeAlarm() else tonight.run()
             TriggerKind.RING_RETRY -> ring.onRetry(id, eventId, at, RingRetry.kindOf(index), RingRetry.attemptOf(index))?.let(launcher::start)
             TriggerKind.RING_SENTINEL -> ring.onSentinelFired()?.let(launcher::start)
+            // The alarm's own occurrence, rung before its time. The engine rings it only if the alarm is still armed for `at`.
+            TriggerKind.SMART_WAKE -> ringing(RingKind.PRIMARY, id, at, eventId) { ring.onAlarmFired(id, at, early = true) }
             TriggerKind.WATCHDOG -> {
                 runtime.lastWatchdogAt = time.nowMillis()
+                // As at boot and at app start: what was armed is read before the reschedule moves it on. An alarm whose
+                // trigger was lost while the watchdog survived would otherwise slip to its next ring without a word.
+                val before = runtime.registeredTriggers()
                 scheduler.rescheduleAll("watchdog")
+                val rescheduledBy = time.nowMillis()
                 ring.recoverStaleState()
                 ring.reviveDurableRing()
+                recovery.process(before, dueBy = rescheduledBy)
             }
         }
     }

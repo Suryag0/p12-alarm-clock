@@ -316,7 +316,7 @@ class TonightTriggerTest {
     private val settings = MemorySettings()
     private val handler = TriggerHandler(
         mockk(relaxed = true), mockk(relaxed = true), RingStarter { }, mockk<AlarmScheduler>(relaxed = true), mockk<Notifier>(relaxed = true),
-        settings, realRuntime(), TestClock(), SilentLog(), tonight,
+        settings, realRuntime(), TestClock(), SilentLog(), tonight, mockk(relaxed = true),
     )
 
     private fun intent(kind: TriggerKind, index: Int): android.content.Intent = mockk {

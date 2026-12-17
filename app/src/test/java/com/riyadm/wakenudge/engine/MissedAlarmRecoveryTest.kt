@@ -83,6 +83,74 @@ class MissedAlarmRecoveryTest {
         assertFalse(alarms.rows.getValue(a.id).enabled)
     }
 
+    // ---- a clock that was wrong ---------------------------------------------------------------------------------------
+
+    @Test fun `a time years in the past is a clock that was wrong - a one-time alarm stays on and nothing is reported`() = runBlocking {
+        // The phone booted with its clock reset, armed "the next 07:00" of that old date, and then got the real time.
+        val once = alarms.add(Alarm(label = "once", hour = 7, minute = 0))
+        val daily = alarm(120)
+        val longAgo = clock.now - 5 * 365 * 24 * 3_600_000L
+        recovery.process(mapOf(once.id to longAgo, daily.id to longAgo + 60_000), dueBy = clock.now)
+        assertTrue("tomorrow's one-time alarm is still on", alarms.rows.getValue(once.id).enabled)
+        assertTrue("no missed alarm dated years ago", history.rows.isEmpty())
+        assertTrue("and nothing rings out of nowhere", started.isEmpty())
+        verify(exactly = 0) { notifier.showMissed(any(), any()) }
+    }
+
+    @Test fun `days late is still a phone that was off - reported as missed, and a one-time alarm switched off`() = runBlocking {
+        val once = alarms.add(Alarm(label = "once", hour = 7, minute = 0))
+        val at = clock.now - 6 * 24 * 3_600_000L
+        recovery.process(mapOf(once.id to at), dueBy = clock.now)
+        assertFalse(alarms.rows.getValue(once.id).enabled)
+        assertEquals(AlarmOutcome.MISSED, history.rows.values.single().outcome)
+        verify { notifier.showMissed(any(), at) }
+    }
+
+    // ---- the watchdog --------------------------------------------------------------------------------------------------
+
+    private fun watchdog(): android.content.Intent = mockk {
+        every { action } returns Triggers.action(TriggerKind.WATCHDOG)
+        every { getLongExtra(any(), any()) } answers { secondArg() }
+        every { getIntExtra(any(), any()) } returns 0
+    }
+
+    /** A handler whose reschedule moves the alarm on to tomorrow, as the real one does. */
+    private fun handler(alarmId: Long): TriggerHandler {
+        val rescheduling = mockk<com.riyadm.wakenudge.domain.scheduling.AlarmScheduler>(relaxed = true)
+        io.mockk.coEvery { rescheduling.rescheduleAll(any()) } coAnswers { runtime.setRegisteredTriggers(mapOf(alarmId to clock.now + 23 * 3_600_000L)) }
+        return TriggerHandler(
+            controller, mockk(relaxed = true), { started += it }, rescheduling, notifier, MemorySettings(), runtime, clock, log, mockk(relaxed = true), recovery,
+        )
+    }
+
+    @Test fun `the watchdog finds an alarm whose trigger was lost and reports it, instead of quietly moving it on`() = runBlocking {
+        val a = alarm(10)
+        val at = clock.now - 20 * 60_000L
+        runtime.setRegisteredTriggers(mapOf(a.id to at))
+        handler(a.id).handle(watchdog())
+        assertEquals(AlarmOutcome.MISSED, history.rows.values.single { it.alarmId == a.id }.outcome)
+        verify { notifier.showMissed(any(), at) }
+    }
+
+    @Test fun `the watchdog rings an alarm whose trigger was lost a moment ago`() = runBlocking {
+        val a = alarm(10)
+        runtime.setRegisteredTriggers(mapOf(a.id to clock.now - 3 * 60_000L))
+        handler(a.id).handle(watchdog())
+        assertEquals(1, started.count { it.alarmId == a.id })
+    }
+
+    @Test fun `the watchdog leaves alone an alarm that rang, and one that is not due yet`() = runBlocking {
+        val rang = alarm(10)
+        val later = alarm(10)
+        val at = clock.now - 20 * 60_000L
+        history.start(AlarmEvent(alarmId = rang.id, label = "work", scheduledAt = at, firedAt = at, outcome = AlarmOutcome.DISMISSED))
+        runtime.setRegisteredTriggers(mapOf(rang.id to at, later.id to clock.now + 60_000L))
+        handler(rang.id).handle(watchdog())
+        assertTrue(started.isEmpty())
+        assertEquals(1, history.rows.size)
+        verify(exactly = 0) { notifier.showMissed(any(), any()) }
+    }
+
     @Test fun `an unreadable database still rings an overdue alarm, within the window its saved copy has`() = runBlocking {
         val a = alarm(720).copy(missions = listOf(com.riyadm.wakenudge.domain.model.MissionConfig(com.riyadm.wakenudge.domain.model.MissionType.MATH)))
         AlarmSnapshots(runtime, log).update(a)

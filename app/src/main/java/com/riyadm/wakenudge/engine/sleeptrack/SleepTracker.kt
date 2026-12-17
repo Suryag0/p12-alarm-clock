@@ -262,19 +262,23 @@ class SleepTracker @Inject constructor(
 
     /**
      * Rings the next alarm early when the sleeper stirs inside the smart wake window ([SmartWake]). At most once a night,
-     * never while anything rings, and only through the alarm's own trigger ([SmartWaker]): if that fails, the alarm still
-     * rings at its time.
+     * never while anything rings (that alarm's own silent sunrise glow is not a ring), and only by asking for the alarm's
+     * own occurrence ([SmartWaker]): if that fails, the alarm still rings at its time.
      */
     private suspend fun smartWake(run: Running) {
         val window = prefs.smartWakeMinutes.value
-        if (window <= 0 || run.smartWakeDone || run.ending || ringStore.current != null) return
+        if (window <= 0 || run.smartWakeDone || run.ending) return
+        // Anything ringing, a timer or another alarm's glow rules it out before the next alarm is even looked up.
+        val on = ringStore.current
+        if (on != null && on.phase != RingPhase.SUNRISE) return
         val next = smartWaker.nextAlarm() ?: return
+        if (!SmartWaker.unobstructed(ringStore.current, next.alarm.id)) return
         val at = next.at.toInstant().toEpochMilli()
         val now = time.nowMillis()
         if (!SmartWake.inWindow(now, at, window) || !SmartWake.stirring(run.tonight)) return
         run.smartWakeDone = true
-        val rang = smartWaker.ringNow(next.alarm.id)
-        Log.i(TAG, "smart wake: alarm ${next.alarm.id} due in ${(at - now) / 1000} s and the sleeper is stirring: ${if (rang) "ringing it now" else "no trigger registered, it rings at its time"}")
+        val rang = smartWaker.ringNow(next.alarm.id, at)
+        Log.i(TAG, "smart wake: alarm ${next.alarm.id} due in ${(at - now) / 1000} s and the sleeper is stirring: ${if (rang) "asked for its ring now" else "it is not armed for that time, so it rings at its own"}")
     }
 
     private fun onRing(run: Running, ring: RingSession?) {

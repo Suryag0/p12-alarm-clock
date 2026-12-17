@@ -176,7 +176,7 @@ class SmartWakeRingTest {
         val started = mutableListOf<RingRequest>()
         val handler = TriggerHandler(
             ring, mockk(relaxed = true), RingStarter { started += it }, scheduler, notifier, MemorySettings(), runtime, clock, SilentLog(),
-            mockk(relaxed = true),
+            mockk(relaxed = true), mockk(relaxed = true),
         )
         val ownTime = clock.now + 20 * minute
         val request = RingRequest(4, 7, ownTime, RingKind.PRIMARY)

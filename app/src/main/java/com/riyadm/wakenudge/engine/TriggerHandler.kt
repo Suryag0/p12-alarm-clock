@@ -24,6 +24,7 @@ class TriggerHandler @Inject constructor(
     private val time: TimeSource,
     private val diagnostics: DiagnosticsLog,
     private val tonight: TonightCheck,
+    private val recovery: MissedAlarmRecovery,
 ) {
     suspend fun handle(intent: Intent) {
         val kind = Triggers.kindOf(intent.action) ?: return
@@ -50,9 +51,14 @@ class TriggerHandler @Inject constructor(
             TriggerKind.SMART_WAKE -> ringing(RingKind.PRIMARY, id, at, eventId) { ring.onAlarmFired(id, at, early = true) }
             TriggerKind.WATCHDOG -> {
                 runtime.lastWatchdogAt = time.nowMillis()
+                // As at boot and at app start: what was armed is read before the reschedule moves it on. An alarm whose
+                // trigger was lost while the watchdog survived would otherwise slip to its next ring without a word.
+                val before = runtime.registeredTriggers()
                 scheduler.rescheduleAll("watchdog")
+                val rescheduledBy = time.nowMillis()
                 ring.recoverStaleState()
                 ring.reviveDurableRing()
+                recovery.process(before, dueBy = rescheduledBy)
             }
         }
     }

@@ -153,10 +153,24 @@ class RingController @Inject constructor(
             diagnostics.warn("Ring", "trigger for disabled alarm $alarmId ignored")
             return@withLock null
         }
+        if (ClockJumps.implausiblyLate(scheduledAt, now)) {
+            // Armed under a clock that was wrong (a phone that booted with its date reset, then got the real time, has
+            // every alarm delivered at once). Ringing it would be a ring out of nowhere, and treating it as this alarm's
+            // occurrence would switch a one-time alarm off before the morning it was set for. It is armed again from now.
+            diagnostics.warn("Ring", "trigger for alarm $alarmId is ${(now - scheduledAt) / 86_400_000L} days late: the clock was wrong; arming it again instead of ringing")
+            tryDb("arming alarm $alarmId again after a clock change", Unit) { scheduler.schedule(alarmId) }
+            return@withLock null
+        }
         snapshots[alarmId] = alarm
         tryDb("re-arming after alarm $alarmId fired", Unit) { afterFire(alarm, scheduledAt) }
 
-        val existing = tryDb("looking up alarm $alarmId's history", null) { history.findOccurrence(alarmId, scheduledAt) }
+        val found = tryDb("looking up alarm $alarmId's history", null) { history.findOccurrence(alarmId, scheduledAt) }
+        // A one-time alarm switches itself off as it fires, so one that got this far was switched on again by the user
+        // after that ring was over (the clock was set back, or smart wake had rung it early): it is a ring of its own, not
+        // a replay. A repeating alarm armed for a time that already rang is a replay, and stays one.
+        val rungBefore = found != null && !alarm.isRepeating && found.outcome != AlarmOutcome.RINGING
+        if (rungBefore) diagnostics.info("Ring", "one-time alarm $alarmId was switched on again for a time it already rang at; ringing it")
+        val existing = found.takeUnless { rungBefore }
         if (existing != null) {
             // Already handled, already on screen, or deliberately snoozed: a replayed trigger must not ring again.
             val onScreen = store.current?.alarm?.id == alarmId

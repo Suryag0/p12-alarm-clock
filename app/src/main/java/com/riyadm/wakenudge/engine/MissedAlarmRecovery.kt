@@ -16,6 +16,24 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
+ * Telling an alarm that was missed from a clock that was wrong. A phone whose battery ran flat can boot with its clock
+ * reset to a date years back; everything is then armed for that old date, and when the real time arrives all of it is
+ * suddenly "overdue". Taken at face value, every alarm was reported as missed (or rang on the spot) and a one-time alarm
+ * for tomorrow morning was switched off.
+ */
+object ClockJumps {
+    /**
+     * An alarm "due" longer ago than this was armed under a wrong clock, or the clock is wrong now: it is neither rung nor
+     * reported, only armed again for its next real time. A reset clock is out by months or years, so a week catches it,
+     * and a phone that was simply off for a few days still has its missed alarms reported as before. A trigger itself is
+     * never really delivered this late: no alarm survives the phone being off.
+     */
+    const val IMPLAUSIBLY_LATE_MS = 7 * 24 * 3_600_000L
+
+    fun implausiblyLate(scheduledAt: Long, now: Long): Boolean = now - scheduledAt > IMPLAUSIBLY_LATE_MS
+}
+
+/**
  * Alarms that should have gone off while the phone was powered down. Shortly after the scheduled time the alarm
  * simply rings (a reboot at 06:58 must not eat the 07:00 alarm), and an alarm that comes back from restarts for longer
  * rings for that long too. Later than that it is recorded as missed and the user is told, instead of silently re-arming
@@ -55,6 +73,11 @@ class MissedAlarmRecovery @Inject constructor(
 
     private suspend fun processOne(alarmId: Long, at: Long, now: Long) {
         val lateBy = now - at
+        if (ClockJumps.implausiblyLate(at, now)) {
+            // The reschedule that came before this look has already armed the alarm for its next real time.
+            diagnostics.warn("Recovery", "alarm $alarmId was armed for a time ${lateBy / 86_400_000L} days ago: the clock was wrong, so it is not counted as missed")
+            return
+        }
         val alarm = try {
             alarms.getAlarm(alarmId)
         } catch (c: CancellationException) {

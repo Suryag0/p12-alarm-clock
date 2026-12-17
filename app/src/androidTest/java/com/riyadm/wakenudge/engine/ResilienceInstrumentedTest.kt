@@ -215,7 +215,8 @@ class ResilienceInstrumentedTest {
         val controller = RingController(
             store, flakyAlarms, flakyHistory, timers, settings, scheduler, wakeCheckController, pending, runtime, time, notifier, surfaces, diagnostics,
         )
-        val triggers = TriggerHandler(controller, wakeCheckController, starter, scheduler, notifier, settings, runtime, time, diagnostics, tonight)
+        val recovery = MissedAlarmRecovery(flakyAlarms, flakyHistory, controller, starter, scheduler, notifier, time, diagnostics)
+        val triggers = TriggerHandler(controller, wakeCheckController, starter, scheduler, notifier, settings, runtime, time, diagnostics, tonight, recovery)
         return controller to triggers
     }
 

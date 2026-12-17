@@ -28,6 +28,9 @@ enum class DenyReason {
     NoWayOut,
     WayOutNotOpen,
     NeedsSafeSums,
+
+    /** "Missions complete" was claimed for a ring that has no missions of that kind to do. */
+    NoMissions,
 }
 
 /**
@@ -114,6 +117,8 @@ object RingPolicy {
     private fun snooze(s: RingSession, proof: RingProof): RingDecision {
         if (!s.canSnooze) return deny(DenyReason.SnoozeUnavailable)
         return when {
+            // See dismiss: missions that do not exist cannot have been done.
+            proof == RingProof.MissionsComplete && s.alarm.snoozeMissions.isEmpty() -> deny(DenyReason.NoMissions)
             // The safe screen is plain and has no missions: its own button is the gesture. A notification snoozes only an
             // alarm with no mission at all, as everywhere else.
             s.safeMode -> if (s.alarm.missions.isEmpty() && s.alarm.snoozeMissions.isEmpty()) RingDecision.Allow else requires(proof == RingProof.Gesture, DenyReason.NeedsGesture)
@@ -125,6 +130,10 @@ object RingPolicy {
     }
 
     private fun dismiss(s: RingSession, proof: RingProof): RingDecision = when {
+        // "Missions complete" says something was done. With no missions to do it can only come from a chain left on screen
+        // by the ring before, and a queued alarm or timer must not be ended by that without a touch. Its slide, hold and
+        // notification work as ever.
+        proof == RingProof.MissionsComplete && !s.hasMissions -> deny(DenyReason.NoMissions)
         s.isTimer -> RingDecision.Allow
         // The ring screen kept crashing: the safe screen's sums stand in for whatever the alarm asks, and only an alarm that
         // ends with one tap anyway ends from its notification.

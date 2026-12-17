@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,7 @@ import com.riyadm.wakenudge.domain.scheduling.SnoozePolicy
 import com.riyadm.wakenudge.engine.RingKind
 import com.riyadm.wakenudge.engine.RingPhase
 import com.riyadm.wakenudge.engine.RingSession
+import com.riyadm.wakenudge.engine.RingTarget
 import com.riyadm.wakenudge.engine.policy.RingPolicy
 import com.riyadm.wakenudge.engine.policy.RingProof
 import com.riyadm.wakenudge.engine.policy.WayOut
@@ -95,8 +97,6 @@ import com.riyadm.wakenudge.ui.theme.WakeMotion
 import com.riyadm.wakenudge.ui.util.Formatters
 import com.riyadm.wakenudge.ui.util.rememberIs24Hour
 import kotlinx.coroutines.delay
-
-private enum class RingMode { Home, DismissMissions, SnoozeMissions, WayOut }
 
 /** What the ring screen needs from its host; keeps the screen a pure function of state + callbacks. */
 class RingActions(
@@ -121,6 +121,12 @@ class RingActions(
     val onMute: () -> Unit = {},
 )
 
+/**
+ * The screen of one ring. Everything it remembers (the chain it is in, a hold in progress, an open dialog) belongs to that
+ * ring: when another ring takes over the same screen, as a queued alarm or timer does the moment the one before it ends,
+ * it starts from the alarm itself. It used to be drawn in the mode of the ring before, and its missions could be reported
+ * done before anyone had seen it.
+ */
 @Composable
 fun RingScreen(
     session: RingSession,
@@ -131,7 +137,24 @@ fun RingScreen(
     /** The alarm's own picture, once decoded; the host draws the screen in its dark colours while there is one. */
     picture: androidx.compose.ui.graphics.ImageBitmap? = null,
 ) {
-    var mode by rememberSaveable { mutableStateOf(RingMode.Home) }
+    key(RingTarget.of(session)) {
+        RingScreenOfOneRing(session, settings, actions, missionContent, modifier, picture)
+    }
+}
+
+@Composable
+private fun RingScreenOfOneRing(
+    session: RingSession,
+    settings: AppSettings,
+    actions: RingActions,
+    missionContent: @Composable (missions: List<MissionConfig>, onInteraction: () -> Unit, onProgress: (Int) -> Unit, onComplete: () -> Unit, firstMission: Int) -> Unit,
+    modifier: Modifier,
+    picture: androidx.compose.ui.graphics.ImageBitmap?,
+) {
+    var wanted by rememberSaveable { mutableStateOf(RingMode.Home) }
+    // Never a chain this ring does not have (RingMode.shown); what is remembered follows what is shown.
+    val mode = RingMode.shown(wanted, session)
+    if (mode != wanted) SideEffect { wanted = mode }
     val scheme = MaterialTheme.colorScheme
     val reduceMotion = rememberReduceMotion()
     val sunrise = session.phase == RingPhase.SUNRISE
@@ -197,8 +220,8 @@ fun RingScreen(
                 // inside a scrolling column, which gave the mission no height at all, and switching layouts on rotation
                 // (or when a keyboard changed the window's shape) threw away the mission in progress.
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
-                    MissionTopBar(session, settings, now, mode, onBack = { mode = RingMode.Home })
-                    Controls(session, settings, now, mode, { mode = it }, actions, missionContent, onBottom, Modifier.weight(1f))
+                    MissionTopBar(session, settings, now, mode, onBack = { wanted = RingMode.Home })
+                    Controls(session, settings, now, mode, { wanted = it }, actions, missionContent, onBottom, Modifier.weight(1f))
                 }
             } else if (wide) {
                 Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -206,7 +229,7 @@ fun RingScreen(
                         Header(session, settings, now)
                     }
                     Column(Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-                        Controls(session, settings, now, mode, { mode = it }, actions, missionContent, onBottom)
+                        Controls(session, settings, now, mode, { wanted = it }, actions, missionContent, onBottom)
                     }
                 }
             } else {
@@ -216,7 +239,7 @@ fun RingScreen(
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Header(session, settings, now, compact = false)
-                    Controls(session, settings, now, mode, { mode = it }, actions, missionContent, onBottom)
+                    Controls(session, settings, now, mode, { wanted = it }, actions, missionContent, onBottom)
                 }
             }
         }

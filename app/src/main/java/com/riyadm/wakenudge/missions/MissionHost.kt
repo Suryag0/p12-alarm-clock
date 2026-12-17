@@ -90,7 +90,7 @@ import com.riyadm.wakenudge.ui.theme.WakeMotion
 
 /**
  * Runs [missions] one after another. [onProgress] gets the number of completed missions after each one; [onComplete]
- * fires once, after the last. [onInteraction] is called on every meaningful user input or sensor event (the caller
+ * fires once, after the last, and never for an empty list ([MissionChain]). [onInteraction] is called on every meaningful user input or sensor event (the caller
  * rate-limits it; it calms an escalating alarm). With [previewMode] a small "Preview" label shows and every mission
  * also offers a "Skip" action; behaviour is otherwise real.
  *
@@ -135,7 +135,7 @@ fun MissionHost(
     var completionReported by completionState
 
     LaunchedEffect(completed, total) {
-        if (completed >= total && !completionReported) {
+        if (MissionChain.finished(completed, total) && !completionReported) {
             completionReported = true
             latestOnComplete()
         }
@@ -150,7 +150,8 @@ fun MissionHost(
                 label = "mission",
             ) { index ->
                 if (index >= total) {
-                    AllDone()
+                    // Nothing was asked for, so there is nothing to call done.
+                    if (total > 0) AllDone()
                 } else {
                     // Capturing the index makes a second completion report from the same mission harmless.
                     val finishMission = {

@@ -326,10 +326,12 @@ class ResilienceInstrumentedTest {
     }
 
     @Test fun aRefusedServiceStartIsRetriedFromAnAlarmTriggerButNotForever() = runBlocking {
-        val launcher = RingServiceLauncher(context, runtime, notifier, diagnostics, pending, locks, time)
+        val starts = RingStarts()
+        val launcher = RingServiceLauncher(context, runtime, notifier, diagnostics, pending, locks, time, starts)
         launcher.startService = { _, _ -> throw IllegalStateException("ForegroundServiceStartNotAllowedException (simulated)") }
         val id = savedAlarm()
         launcher.start(RingRequest(id, 7, time.nowMillis(), RingKind.PRIMARY))
+        assertFalse("a start Android refused is not waited for by the ring service", starts.anyOnTheWay(time.elapsedMillis()))
         assertTrue("retry armed", pending.isScheduled(TriggerKind.RING_RETRY, id))
         assertTrue(runtime.lastServiceStartFailure.contains("ForegroundServiceStartNotAllowed"))
 
@@ -342,9 +344,11 @@ class ResilienceInstrumentedTest {
     }
 
     @Test fun aSuccessfulServiceStartHandsTheCpuWakeLockOverToTheService() = runBlocking {
-        val launcher = RingServiceLauncher(context, runtime, notifier, diagnostics, pending, locks, time)
+        val starts = RingStarts()
+        val launcher = RingServiceLauncher(context, runtime, notifier, diagnostics, pending, locks, time, starts)
         launcher.startService = { _, _ -> }
         launcher.start(RingRequest(savedAlarm(), 7, time.nowMillis(), RingKind.PRIMARY))
+        assertTrue("a start that was asked for counts until it reaches the service", starts.anyOnTheWay(time.elapsedMillis()))
         assertTrue("held until the service takes over (it releases it itself, and it times out anyway)", locks.handoffHeld)
         locks.releaseHandoff()
         assertFalse(locks.handoffHeld)

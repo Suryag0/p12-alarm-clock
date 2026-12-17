@@ -30,6 +30,8 @@ class RingServiceLauncher @Inject constructor(
     private val pending: PendingAlarms,
     private val locks: RingWakeLocks,
     private val time: TimeSource,
+    /** Shared with the ring service, which must not stop while a start asked for here is still on its way to it. */
+    private val starts: RingStarts = RingStarts(),
 ) : RingStarter {
     /** Test seam: replaces the call that actually starts the service. */
     @Volatile internal var startService: (Context, Intent) -> Unit = { c, i -> ContextCompat.startForegroundService(c, i) }
@@ -45,11 +47,15 @@ class RingServiceLauncher @Inject constructor(
             .putExtra(RingService.EXTRA_PHASE, request.phase.name)
             .putExtra(RingService.EXTRA_TIMER_ID, request.timerId)
             .putExtra(RingService.EXTRA_ATTEMPT, request.attempt)
+        // Counted from here, not from onStartCommand: a ring ending in between would stop the service under this start.
+        val token = starts.asked(time.elapsedMillis())
+        intent.putExtra(RingService.EXTRA_START_TOKEN, token)
         // Keeps the CPU awake between this call and the service taking over (it releases the lock itself).
         locks.acquireHandoff()
         try {
             startService(context, intent)
         } catch (t: Throwable) {
+            starts.settled(token)
             // E.g. ForegroundServiceStartNotAllowedException. Surface it now and try again from an alarm trigger.
             runtime.lastServiceStartFailure = "${System.currentTimeMillis()}: ${t.javaClass.simpleName}: ${t.message}"
             diagnostics.error("Launcher", "could not start the ring service", t)

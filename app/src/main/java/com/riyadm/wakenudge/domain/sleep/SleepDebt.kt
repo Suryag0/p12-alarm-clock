@@ -9,9 +9,9 @@ import kotlin.math.roundToInt
  * movement, for comparing the user's own weeks: not a medical measure, and it never touches an alarm.
  *
  * - A night belongs to the day it ended ([SleepWeeks.nightDate]): the morning you woke up.
- * - A day is tracked when it has a night (a session that is not short) with an estimate. Naps with an estimate on a
- *   tracked day are added to it. A day with only a nap is left out, because its night was not tracked and counting it
- *   would read as a day of almost no sleep.
+ * - A day is tracked when it has a night (a session that is not short) with an estimate in which sleep was found. Naps
+ *   with an estimate on a tracked day are added to it. A day with only a nap, or only a session in which no sleep was
+ *   found, is left out, because its night was not tracked and counting it would read as a day of almost no sleep.
  * - Days that are not tracked are left out, never counted as no sleep.
  * - The debt is the sum over tracked days of (need minus asleep): a long night pays back some of a short one. The total is
  *   floored at zero; there is no "sleep credit".
@@ -43,7 +43,9 @@ object SleepDebt {
             .filter { it.summary.hasEstimate }
             .groupBy { SleepWeeks.nightDate(it, zone) }
             .filterKeys { it in first..today }
-            .filterValues { day -> day.any { !it.short } }
+            // A session in which no sleep was found (no ten calm minutes) says the tracker saw none, not that there was
+            // none: like the score, it does not make the day a tracked one.
+            .filterValues { day -> day.any { !it.short && it.summary.latencyMs != null } }
             .mapValues { (_, day) -> day.sumOf { it.summary.asleepMs } }
         if (asleepByDay.size < MIN_TRACKED_DAYS) return Result.TooFewNights(asleepByDay.size)
         val needMs = needMinutes.coerceAtLeast(0) * MINUTE_MS

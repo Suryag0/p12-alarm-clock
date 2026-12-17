@@ -4,6 +4,7 @@ import android.app.*
 import android.content.*
 import android.media.*
 import android.os.*
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.riyadm.wakenudge.MainActivity
@@ -21,7 +22,7 @@ class SleepSoundsService : Service() {
     @Inject lateinit var store: SleepMixStore
     @Inject lateinit var rings: RingSessionStore
     @Inject lateinit var scheduler: AlarmScheduler
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> Log.e(TAG, "sleep sounds", e) })
     private var job: Job? = null
     private var track: AudioTrack? = null
     private var player: MediaPlayer? = null
@@ -46,7 +47,9 @@ class SleepSoundsService : Service() {
         super.onCreate()
         audio = getSystemService(AudioManager::class.java)
         ContextCompat.registerReceiver(this, noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
-        scope.launch { rings.session.collectLatest { if (it != null) finish() } }
+        // Always dispatched (not Main.immediate): the ring service runs on the main thread too, and stopping here must never
+        // run inside the call that started the ring. The writer checks the ring itself before every buffer.
+        scope.launch(Dispatchers.Main) { rings.session.collectLatest { if (it != null) finish() } }
     }
     override fun onBind(intent: Intent?) = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -137,12 +140,12 @@ class SleepSoundsService : Service() {
         // Pause immediately on the main thread; release only once the writer has stopped.
         runCatching { track?.pause() }
         runCatching { player?.release() }; player = null
-        audio.abandonAudioFocusRequest(focus)
+        runCatching { audio.abandonAudioFocusRequest(focus) }
         store.playing.value = false
         store.remaining.value = 0
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         job?.cancel()
-        stopSelf()
+        runCatching { stopSelf() }
     }
     override fun onDestroy() {
         finish()
@@ -160,5 +163,6 @@ class SleepSoundsService : Service() {
         const val ID = 730001
         const val CHANNEL = "sleep_sounds_v1"
         const val STOP = "com.riyadm.wakenudge.sounds.STOP"
+        private const val TAG = "SleepSounds"
     }
 }

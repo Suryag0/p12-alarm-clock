@@ -71,6 +71,31 @@ object RingWatchPolicy {
         // RINGING without a snooze: the history has not caught up yet, or the ring was replaced. Keep going.
         else -> false
     }
+
+    /** What became of a ring that went away without ending the session, read from its history row some time later. */
+    enum class Later {
+        /** Still open (snoozed, or waiting for a backup): keep looking. */
+        WAITING,
+        /** Dismissed without ringing again, from the snoozed notification for example: the night is over. */
+        ENDS_SESSION,
+        /** Nothing more to learn from this row; a ring that comes back is watched like any ring. */
+        OVER,
+    }
+
+    /** Only an alarm with a history row can change later with no ring to show it. */
+    fun watchesHistory(ring: SeenRing): Boolean = !ring.isTimer && !ring.isTest && ring.eventId > 0
+
+    /**
+     * [outcome] is the row's outcome now, null when the row is gone; [sameRing] is false when the row is gone or now
+     * describes another ring (a restore can reuse an id). A row that was dismissed, or stopped with Emergency, with no ring
+     * in between ends the session, as that dismissal would have on the ring screen.
+     */
+    fun later(ring: SeenRing, outcome: AlarmOutcome?, sameRing: Boolean): Later = when {
+        !watchesHistory(ring) || !sameRing || outcome == null -> Later.OVER
+        outcome == AlarmOutcome.RINGING -> Later.WAITING
+        outcome == AlarmOutcome.DISMISSED || outcome == AlarmOutcome.EMERGENCY_STOPPED -> Later.ENDS_SESSION
+        else -> Later.OVER
+    }
 }
 
 /** Session bookkeeping that does not need Android. */

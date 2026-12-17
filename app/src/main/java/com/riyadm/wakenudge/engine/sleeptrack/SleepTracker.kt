@@ -8,6 +8,7 @@ import com.riyadm.wakenudge.core.TimeSource
 import com.riyadm.wakenudge.data.sleep.ClipFiles
 import com.riyadm.wakenudge.data.sleep.SleepRepository
 import com.riyadm.wakenudge.data.sleep.SnoreClipEntity
+import com.riyadm.wakenudge.domain.model.AlarmEvent
 import com.riyadm.wakenudge.domain.repository.HistoryRepository
 import com.riyadm.wakenudge.domain.sleep.ClipDecision
 import com.riyadm.wakenudge.domain.sleep.ClipEnvelope
@@ -27,6 +28,7 @@ import com.riyadm.wakenudge.engine.RingSessionStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -77,7 +81,8 @@ interface TrackHost {
  *
  * Alarms come first. The tracker only *reads* [RingSessionStore.session]: it never calls the ring controller, never
  * takes its lock, never touches the alarm stream or audio focus. When a ring starts the microphone stops at once and
- * stays off; when an alarm that rang during the session is dismissed the session ends. A snooze keeps tracking.
+ * stays off; when an alarm that rang during the session is dismissed the session ends. A snooze keeps tracking, and its
+ * history row is followed (read-only) in case it is dismissed from the notification, where no ring comes back to be seen.
  */
 @Singleton
 class SleepTracker @Inject constructor(
@@ -125,6 +130,8 @@ class SleepTracker @Inject constructor(
         var startJob: Job? = null
         val jobs = mutableListOf<Job>()
         var seenRing: RingWatchPolicy.SeenRing? = null
+        /** Follows the history row of a ring that went away without ending the night. Only touched on [io]. */
+        var laterWatch: Job? = null
         var ringAtStart: Long? = null
         var micStoppedForAlarm = false
         var ending = false
@@ -201,6 +208,7 @@ class SleepTracker @Inject constructor(
             run.movement.stop()
             val endedElapsed = SystemClock.elapsedRealtime()
             run.jobs.forEach { if (it.isActive) it.cancel() }
+            run.laterWatch?.cancel()
             // The row is created as the session starts; never end before it exists, nor create a second one.
             run.startJob?.join()
             val id = run.sessionId
@@ -272,7 +280,34 @@ class SleepTracker @Inject constructor(
                 seen, event.getOrNull()?.outcome, event.getOrNull()?.snoozeUntil ?: 0, historyReadable = event.isSuccess && (seen.eventId <= 0 || event.getOrNull() != null),
             )
             Log.i(TAG, "ring ${seen.eventId} gone (test=${seen.isTest}, timer=${seen.isTimer}, outcome=${event.getOrNull()?.outcome}): ${if (ends) "ending" else "still tracking"}")
-            if (ends) stop(SessionEnd.ALARM_DISMISSED)
+            if (ends) stop(SessionEnd.ALARM_DISMISSED) else event.getOrNull()?.let { watchLater(run, seen, it) }
+        }
+    }
+
+    /**
+     * A ring that went away without ending the night (snoozed, most often) can still be dismissed with no ring to show it:
+     * Dismiss on the snoozed notification. Only the history tells of that, so [row] is followed until it is closed. This
+     * reads the history and nothing else; called on [io].
+     */
+    private fun watchLater(run: Running, seen: RingWatchPolicy.SeenRing, row: AlarmEvent) {
+        if (!RingWatchPolicy.watchesHistory(seen)) return
+        run.laterWatch?.cancel()
+        run.laterWatch = scope.launch(io) {
+            val later = try {
+                history.observeRecent(RECENT_ROWS).map { rows ->
+                    val now = rows.firstOrNull { it.id == seen.eventId }
+                    RingWatchPolicy.later(seen, now?.outcome, sameRing = now != null && now.alarmId == row.alarmId && now.scheduledAt == row.scheduledAt)
+                }.first { it != RingWatchPolicy.Later.WAITING }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                Log.w(TAG, "could not follow ring ${seen.eventId} in the history", t)
+                return@launch
+            }
+            // A ring on screen now is watched by onRing, which ends the night on that ring's terms.
+            if (later != RingWatchPolicy.Later.ENDS_SESSION || run.ending || ringStore.current != null) return@launch
+            Log.i(TAG, "ring ${seen.eventId} was dismissed with no ring on screen: ending")
+            stop(SessionEnd.ALARM_DISMISSED)
         }
     }
 
@@ -324,5 +359,7 @@ class SleepTracker @Inject constructor(
 
     private companion object {
         const val TAG = "SleepTracker"
+        /** The ring being followed has just rung, so it is among the newest rows. */
+        const val RECENT_ROWS = 20
     }
 }

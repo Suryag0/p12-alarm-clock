@@ -66,6 +66,30 @@ class SleepPoliciesTest {
         assertTrue(RingWatchPolicy.endsSession(alarm, null, 0, historyReadable = false))
     }
 
+    @Test fun `a ring left snoozed ends the night when it is dismissed later with no ring`() {
+        // Dismiss on the snoozed notification: no ring comes back to be watched, only the history changes.
+        assertEquals(RingWatchPolicy.Later.WAITING, RingWatchPolicy.later(alarm, AlarmOutcome.RINGING, sameRing = true))
+        assertEquals(RingWatchPolicy.Later.ENDS_SESSION, RingWatchPolicy.later(alarm, AlarmOutcome.DISMISSED, sameRing = true))
+        assertEquals(RingWatchPolicy.Later.ENDS_SESSION, RingWatchPolicy.later(alarm, AlarmOutcome.EMERGENCY_STOPPED, sameRing = true))
+    }
+
+    @Test fun `a ring left snoozed that is missed, gone from the history or replaced is no longer watched`() {
+        // Tracking goes on: the sleeper may still be in bed, and a ring that comes back is watched as any ring.
+        assertEquals(RingWatchPolicy.Later.OVER, RingWatchPolicy.later(alarm, AlarmOutcome.MISSED, sameRing = true))
+        assertEquals(RingWatchPolicy.Later.OVER, RingWatchPolicy.later(alarm, null, sameRing = false))
+        assertEquals(RingWatchPolicy.Later.OVER, RingWatchPolicy.later(alarm, AlarmOutcome.DISMISSED, sameRing = false))
+    }
+
+    @Test fun `a timer or a test alarm has no history to watch`() {
+        val timer = RingWatchPolicy.SeenRing(-1, isTimer = true, isTest = false)
+        val test = RingWatchPolicy.SeenRing(-1, isTimer = false, isTest = true)
+        assertFalse(RingWatchPolicy.watchesHistory(timer))
+        assertFalse(RingWatchPolicy.watchesHistory(test))
+        assertFalse("a ring whose history could not be written", RingWatchPolicy.watchesHistory(RingWatchPolicy.SeenRing(-1, isTimer = false, isTest = false)))
+        assertTrue(RingWatchPolicy.watchesHistory(alarm))
+        assertEquals(RingWatchPolicy.Later.OVER, RingWatchPolicy.later(timer, AlarmOutcome.DISMISSED, sameRing = true))
+    }
+
     @Test fun `every ring stops the microphone`() {
         assertTrue(RingWatchPolicy.stopsMicrophone(ringing = true))
         assertFalse(RingWatchPolicy.stopsMicrophone(ringing = false))

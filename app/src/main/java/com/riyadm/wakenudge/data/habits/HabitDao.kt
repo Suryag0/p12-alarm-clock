@@ -5,6 +5,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -30,11 +32,18 @@ interface HabitDao {
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM habits")
     suspend fun nextSortOrder(): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // A habit row is never written with INSERT OR REPLACE: that deletes the old row first, and the cascade on
+    // habit_check_ins then deletes every check-in of the habit. An upsert updates the row in place.
+    /** The new row id, or -1 when an existing habit was updated. */
+    @Upsert
     suspend fun upsert(habit: HabitEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(habits: List<HabitEntity>)
+    @Update
+    suspend fun updateAll(habits: List<HabitEntity>)
+
+    /** For [replaceAll] only, after both tables were cleared. */
+    @Insert
+    suspend fun insertAll(habits: List<HabitEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCheckIn(checkIn: HabitCheckInEntity)
@@ -58,7 +67,7 @@ interface HabitDao {
     suspend fun replaceAll(habits: List<HabitEntity>, checkIns: List<HabitCheckInEntity>) {
         clearCheckIns()
         clearHabits()
-        upsertAll(habits)
+        insertAll(habits)
         upsertCheckIns(checkIns)
     }
 }

@@ -40,6 +40,7 @@
     <string name="sleeptrack_refused">Android didn\'t let sleep tracking start. Open the app and tap Start again; if it keeps happening, check that WakeNudge may run in the background.</string>
     <string name="sleeptrack_mic_unavailable">The microphone couldn\'t be used, so tonight is tracked by movement only.</string>
     <string name="sleeptrack_time_limit">Tracking stopped after 16 hours.</string>
+    <string name="sleeptrack_not_saved">Sleep tracking stopped: this night couldn\'t be saved. Check that the phone has free storage, then tap Start again.</string>
 
     <!-- Night summary and detail -->
     <string name="sleeptrack_asleep">Time asleep</string>

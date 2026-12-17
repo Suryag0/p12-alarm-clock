@@ -133,6 +133,7 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
                 TrackNotice.MIC_UNAVAILABLE -> R.string.sleeptrack_mic_unavailable
                 TrackNotice.NO_SENSOR -> R.string.sleeptrack_no_sensor
                 TrackNotice.TIME_LIMIT -> R.string.sleeptrack_time_limit
+                TrackNotice.NOT_SAVED -> R.string.sleeptrack_not_saved
             },
         )
         viewModel.consumeNotice()

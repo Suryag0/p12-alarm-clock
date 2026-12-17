@@ -236,6 +236,15 @@ androidComponents {
                         "com.riyadm.wakenudge.engine.sounds.SleepSoundsDatabase_Impl" to "",
                         "com.riyadm.wakenudge.data.sleep.SleepDatabase_Impl" to "",
                         "com.riyadm.wakenudge.data.habits.HabitDatabase_Impl" to "",
+                        // Glance creates a widget button's callback by name, with no arguments, when it is tapped.
+                        "com.riyadm.wakenudge.widget.SkipNextCallback" to "",
+                        "com.riyadm.wakenudge.widget.UndoSkipCallback" to "",
+                        "com.riyadm.wakenudge.widget.ToggleAlarmCallback" to "",
+                        // Glance also creates the widget receivers themselves by name (the list widget's rows, a redraw
+                        // request); the manifest keeps them today.
+                        "com.riyadm.wakenudge.widget.NextAlarmWidgetReceiver" to "",
+                        "com.riyadm.wakenudge.widget.ClockWidgetReceiver" to "",
+                        "com.riyadm.wakenudge.widget.AlarmListWidgetReceiver" to "",
                     ),
                 )
             }

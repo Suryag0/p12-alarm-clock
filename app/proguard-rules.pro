@@ -23,5 +23,10 @@
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
+# Glance creates a widget button's ActionCallback by name with its no-argument constructor when the button is tapped, and
+# its own rule (-keep public class * extends ...ActionCallback) names no members either. Without this the constructors
+# were removed, and Skip next, Undo skip and the alarm list's switches did nothing in release builds.
+-keep class * extends androidx.glance.appwidget.action.ActionCallback { public <init>(); }
+
 # Room creates the independent sleep sounds settings database by name.
 -keep class com.riyadm.wakenudge.engine.sounds.SleepSoundsDatabase_Impl { public <init>(); }

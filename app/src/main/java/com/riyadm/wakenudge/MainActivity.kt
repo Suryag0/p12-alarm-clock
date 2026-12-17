@@ -32,10 +32,8 @@ class MainActivity : ComponentActivity() {
         installSplashScreen().setKeepOnScreenCondition { viewModel.settings.value == null }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) {
-            viewModel.handleIntent(intent)
-            openHealthFix(intent)
-        }
+        // Not for a task reopened from Recents: that replays the request that first opened it (see handleLaunchIntent).
+        if (viewModel.handleLaunchIntent(intent, restored = savedInstanceState != null)) openHealthFix(intent)
         setContent { WakeNudgeRoot(viewModel) }
     }
 

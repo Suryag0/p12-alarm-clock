@@ -68,6 +68,21 @@ class MainViewModel @Inject constructor(
         updates.checkIfDue()
     }
 
+    /**
+     * The intent the activity was created with. Acted on only as a new request: not when the activity comes back from
+     * saved state, and not when Android starts the task again from Recents, which replays the intent that first opened
+     * it with its extras. A voice "set a timer" or "set an alarm" would otherwise run a second time by itself.
+     * Returns whether the intent was taken as a request.
+     */
+    fun handleLaunchIntent(intent: Intent?, restored: Boolean): Boolean {
+        intent ?: return false
+        // Reading a hostile intent must not throw here either; one that cannot be read is not acted on.
+        val fromHistory = runCatching { intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 }.getOrDefault(true)
+        if (restored || fromHistory) return false
+        handleIntent(intent)
+        return true
+    }
+
     fun handleIntent(intent: Intent?) {
         intent ?: return
         viewModelScope.launch {

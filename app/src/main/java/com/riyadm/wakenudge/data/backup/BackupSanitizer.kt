@@ -8,7 +8,8 @@ import com.riyadm.wakenudge.domain.model.AlarmGroup
 import com.riyadm.wakenudge.domain.model.AppPackages
 import com.riyadm.wakenudge.domain.model.RingBackgrounds
 import com.riyadm.wakenudge.domain.model.AlarmOutcome
-import com.riyadm.wakenudge.domain.model.AlarmDefaults
+import com.riyadm.wakenudge.domain.model.Hardness
+import com.riyadm.wakenudge.domain.model.HardnessPresets
 import com.riyadm.wakenudge.domain.model.AntiOversleepSettings
 import com.riyadm.wakenudge.domain.model.AppSettings
 import com.riyadm.wakenudge.domain.model.BedtimeSettings
@@ -69,6 +70,13 @@ object BackupSanitizer {
     const val MAX_HISTORY = 50_000
     const val MAX_HABIT_CHECK_INS = 100_000
     const val MAX_LABEL = 60
+
+    /**
+     * The largest row id taken from a file. The app's own ids count up from 1, so a real backup is nowhere near it. An
+     * id near the top of the range must never reach an AUTOINCREMENT table: after the largest one SQLite refuses every
+     * insert that needs a new id, for good, even once that row is gone.
+     */
+    const val MAX_ID = 1_000_000_000L
     const val MAX_URI = 2_048
     const val MAX_PARAM_VALUE = 8_192
 
@@ -168,13 +176,20 @@ object BackupSanitizer {
             return cleaned.mapIndexed { index, alarm -> alarm.copy(id = ids[index]) }
         }
 
-        /** Keeps every positive, first-seen id; the rest get fresh ones above the largest, in order. */
+        /**
+         * Keeps every first-seen id from 1 to [MAX_ID]; the rest get fresh ones, in order: above the largest kept id
+         * while that stays in range, else the lowest free ones.
+         */
         private fun uniqueIds(ids: List<Long>): List<Long> {
             val taken = hashSetOf<Long>()
-            val keep = ids.map { it > 0 && taken.add(it) }
+            val keep = ids.map { it in 1..MAX_ID && taken.add(it) }
             var next = (taken.maxOrNull() ?: 0L) + 1
             return ids.mapIndexed { index, id ->
-                if (keep[index]) id else next++.also { renumbered++ }
+                if (keep[index]) return@mapIndexed id
+                if (next > MAX_ID) next = 1
+                while (!taken.add(next)) next++
+                renumbered++
+                next++
             }
         }
 
@@ -378,12 +393,15 @@ object BackupSanitizer {
                 vacation = if (brokenResume) VacationMode() else VacationMode(s.vacation.enabled, resume),
                 calendarExceptions = s.calendarExceptions.copy(calendarIds = s.calendarExceptions.calendarIds.take(MAX_CALENDARS).toSet()),
                 bedtime = bedtime(s.bedtime),
-                defaults = AlarmDefaults(
+                // A copy, so a field added to the defaults later is carried over instead of silently reset.
+                defaults = s.defaults.copy(
                     sound = sound(s.defaults.sound),
                     volume = volume(s.defaults.volume),
                     vibration = vibration(s.defaults.vibration),
                     snooze = snooze(s.defaults.snooze),
                     antiOversleep = antiOversleep(s.defaults.antiOversleep),
+                    // New alarms are never made as Custom: that names no level.
+                    level = s.defaults.level.takeIf { it in HardnessPresets.levels } ?: Hardness.NORMAL.also { clamped++ },
                 ),
                 headphoneCapPercent = int(s.headphoneCapPercent, 10..100),
                 upcomingNoticeMinutes = int(s.upcomingNoticeMinutes, 0..720),
@@ -484,7 +502,8 @@ object BackupSanitizer {
                 // An event still marked as ringing belongs to a session that no longer exists; close it as missed.
                 val open = event.outcome == AlarmOutcome.RINGING
                 event.copy(
-                    id = event.id.takeIf { it > 0 && seen.add(it) } ?: 0,
+                    // 0 lets the database number the row. An id out of range is dropped for the same reason as in uniqueIds.
+                    id = event.id.takeIf { it in 1..MAX_ID && seen.add(it) } ?: 0,
                     label = text(event.label, MAX_LABEL),
                     scheduledAt = long(event.scheduledAt, 0L..Long.MAX_VALUE),
                     firedAt = firedAt,

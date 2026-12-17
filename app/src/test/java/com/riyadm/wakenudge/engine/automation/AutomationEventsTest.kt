@@ -252,6 +252,112 @@ class AutomationEventsTest {
         assertEquals(ACTION_WAKE_CHECK_FAILED, sent.single().action)
     }
 
+    // ---- a snoozed alarm dismissed with no ring on screen -----------------------------------------------------------
+
+    private fun snoozed(id: Long = 40, until: Long = scheduled + 300_000) = history(id = id, snoozeUntil = until).copy(snoozeCount = 1)
+
+    private fun dismissedLater(id: Long = 40, outcome: AlarmOutcome = AlarmOutcome.DISMISSED, endedAt: Long = scheduled + 60_000) =
+        history(id = id, outcome = outcome).copy(snoozeCount = 1, endedAt = endedAt)
+
+    @Test fun `a snoozed alarm dismissed from its notification is sent as dismissed`() {
+        // No ring session exists then, so nothing but the history tells of it.
+        val w = SnoozeDismissalWatch()
+        assertEquals(emptyList<AutomationEvent>(), w.onHistory(listOf(snoozed())))
+        val sent = w.onHistory(listOf(dismissedLater())).single()
+        assertEquals(ACTION_DISMISSED, sent.action)
+        assertEquals(
+            mapOf(EXTRA_ALARM_ID to 7L, EXTRA_LABEL to "Work", EXTRA_SCHEDULED_AT to scheduled, EXTRA_TEST to false, EXTRA_EMERGENCY_STOP to false),
+            sent.extras,
+        )
+        assertEquals("only once", emptyList<AutomationEvent>(), w.onHistory(listOf(dismissedLater())))
+    }
+
+    @Test fun `a snoozed alarm ended as an Emergency stop says so`() {
+        val w = SnoozeDismissalWatch()
+        w.onHistory(listOf(snoozed()))
+        assertEquals(true, w.onHistory(listOf(dismissedLater(outcome = AlarmOutcome.EMERGENCY_STOPPED))).single().extras[EXTRA_EMERGENCY_STOP])
+    }
+
+    @Test fun `a snooze that rings again and is dismissed on the ring screen is left to the ring`() {
+        // The engine clears the snooze as the ring comes back, so the row was not waiting when it was dismissed.
+        val w = SnoozeDismissalWatch()
+        w.onHistory(listOf(snoozed()))
+        assertEquals(emptyList<AutomationEvent>(), w.onHistory(listOf(history(snoozeUntil = 0).copy(snoozeCount = 1))))
+        assertEquals(emptyList<AutomationEvent>(), w.onHistory(listOf(dismissedLater())))
+        assertTrue("the ring's own outcome is still to be sent", w.claim(40))
+    }
+
+    @Test fun `a dismissal seen by both the history and the ring is sent once`() {
+        // Snoozed and dismissed from the notification within the moment the ring's outcome is read: both see "dismissed".
+        val w = SnoozeDismissalWatch()
+        w.onHistory(listOf(snoozed()))
+        assertEquals(1, w.onHistory(listOf(dismissedLater())).size)
+        assertEquals(false, w.claim(40))
+        // The other way round: the ring sent it first.
+        val other = SnoozeDismissalWatch()
+        other.onHistory(listOf(snoozed()))
+        assertTrue(other.claim(40))
+        assertEquals(emptyList<AutomationEvent>(), other.onHistory(listOf(dismissedLater())))
+    }
+
+    @Test fun `a row that rings again can be dismissed again`() {
+        // A still-awake re-ring opens the same history row a second time.
+        val w = SnoozeDismissalWatch()
+        assertTrue(w.claim(40))
+        assertEquals(false, w.claim(40))
+        w.onRingAnnounced(40)
+        assertTrue(w.claim(40))
+    }
+
+    @Test fun `a test alarm has no history row and is never held back`() {
+        val w = SnoozeDismissalWatch()
+        assertTrue(w.claim(-1))
+        assertTrue(w.claim(-1))
+    }
+
+    @Test fun `the first look at the history replays nothing when the feature was just switched on`() {
+        val w = SnoozeDismissalWatch()
+        assertEquals(emptyList<AutomationEvent>(), w.onHistory(listOf(dismissedLater(), dismissedLater(id = 41))))
+        assertEquals(emptyList<AutomationEvent>(), w.onHistory(listOf(dismissedLater(), dismissedLater(id = 41))))
+    }
+
+    @Test fun `a dismissal that woke the app is not lost to the first look`() {
+        // The tap on Dismiss started the process: the row can already say dismissed when the history is first read.
+        val started = scheduled + 50_000
+        val w = SnoozeDismissalWatch(watchingSince = started)
+        val first = listOf(
+            dismissedLater(id = 40, endedAt = started + 200),
+            // Before this process started: not ours to tell.
+            dismissedLater(id = 41, endedAt = started - 1).copy(alarmId = 8),
+            // Never snoozed: a ring ended it, and the ring tells of it.
+            history(id = 42, outcome = AlarmOutcome.DISMISSED, alarmId = 9).copy(endedAt = started + 200),
+            history(id = 43, outcome = AlarmOutcome.MISSED, alarmId = 10).copy(snoozeCount = 1, endedAt = started + 200),
+        )
+        assertEquals(listOf<Any?>(7L), w.onHistory(first).map { it.extras[EXTRA_ALARM_ID] })
+        assertEquals("only once", emptyList<AutomationEvent>(), w.onHistory(first))
+        assertEquals("and the ring's reading of the same row is held back", false, w.claim(40))
+    }
+
+    @Test fun `a snoozed alarm that is missed, or a row of another ring, sends nothing`() {
+        val w = SnoozeDismissalWatch()
+        w.onHistory(listOf(snoozed()))
+        assertEquals(emptyList<AutomationEvent>(), w.onHistory(listOf(history(outcome = AlarmOutcome.MISSED).copy(snoozeCount = 1))))
+        // A restore can put another ring under the same row id.
+        val other = SnoozeDismissalWatch()
+        other.onHistory(listOf(snoozed()))
+        assertEquals(emptyList<AutomationEvent>(), other.onHistory(listOf(dismissedLater().copy(alarmId = 9))))
+        val moved = SnoozeDismissalWatch()
+        moved.onHistory(listOf(snoozed()))
+        assertEquals(emptyList<AutomationEvent>(), moved.onHistory(listOf(dismissedLater().copy(scheduledAt = scheduled - 86_400_000))))
+    }
+
+    @Test fun `a snooze taken later is followed too`() {
+        val w = SnoozeDismissalWatch()
+        w.onHistory(listOf(history()))
+        w.onHistory(listOf(snoozed()))
+        assertEquals(ACTION_DISMISSED, w.onHistory(listOf(dismissedLater())).single().action)
+    }
+
     @Test fun `every extra is a long, text or a boolean`() {
         val t = RingTransitions()
         val all = listOf((t.onSession(ring()).single() as RingTransitions.Step.Send).event) +

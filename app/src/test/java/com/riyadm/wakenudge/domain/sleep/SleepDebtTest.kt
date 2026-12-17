@@ -98,6 +98,29 @@ class SleepDebtTest {
         assertEquals(SleepDebt.Result.Debt(5 * 60, 5), result)
     }
 
+    /** A session with an estimate in which the ten calm minutes that start sleep were never found. */
+    private fun noSleepFound(day: LocalDate, inBed: Long, endAt: LocalTime = LocalTime.of(7, 0)): Night {
+        val end = day.atTime(endAt).atZone(zone).toInstant().toEpochMilli()
+        val summary = NightSummary(NightVerdict.OK, emptyList(), inBed, 0, null, 0, 0, 0, 0, inBed, short = inBed < SleepLimits.SHORT_SESSION_MS)
+        return Night(nextId++, end - inBed, end, summary, usedMicrophone = false)
+    }
+
+    @Test fun `a tracked session in which no sleep was found is left out, not counted as a night of no sleep`() {
+        // Lay awake and restless for 70 minutes, tapped I'm up, slept later without tracking.
+        val awake = noSleepFound(today.minusDays(6), inBed = 70 * min)
+        val allNight = noSleepFound(today.minusDays(7), inBed = 8 * hour)
+        assertEquals(SleepDebt.Result.Debt(5 * 60, 5), SleepDebt.of(nights(5, 7 * hour) + awake + allNight, 8 * 60, today, zone))
+        // It does not make a day tracked for a nap either.
+        val nap = night(today.minusDays(6), asleep = 40 * min, inBed = 50 * min, endAt = LocalTime.of(15, 0))
+        assertEquals(SleepDebt.Result.Debt(5 * 60, 5), SleepDebt.of(nights(5, 7 * hour) + awake + nap, 8 * 60, today, zone))
+        assertEquals(SleepDebt.Result.TooFewNights(4), SleepDebt.of(nights(4, 7 * hour) + awake, 8 * 60, today, zone))
+    }
+
+    @Test fun `a false start before a real night does not change that day`() {
+        val falseStart = noSleepFound(today, inBed = 70 * min, endAt = LocalTime.of(0, 30))
+        assertEquals(SleepDebt.Result.Debt(5 * 60, 5), SleepDebt.of(nights(5, 7 * hour) + falseStart, 8 * 60, today, zone))
+    }
+
     @Test fun `a nap on a day whose night has no estimate is left out too`() {
         val day = today.minusDays(7)
         val noData = night(day, 0, inBed = 8 * hour, verdict = NightVerdict.TOO_LITTLE_DATA)

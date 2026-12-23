@@ -37,19 +37,17 @@ class BedtimeTagUiTest {
     private val clicks = mutableListOf<String>()
 
     private fun show(content: @androidx.compose.runtime.Composable () -> Unit) {
-        // The badge pulses for ever, so the screen is never idle on its own.
-        compose.mainClock.autoAdvance = false
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                 WakeNudgeTheme { Box(Modifier.width(320.dp)) { content() } }
             }
         }
-        compose.mainClock.advanceTimeBy(500)
     }
 
+    /** The clock has to run for this: scrolling is an animation. (The badge's endless pulse is switched off in tests.) */
     private fun tap(text: String) {
         compose.onNodeWithText(text).performScrollTo().assertIsDisplayed().performClick()
-        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
     }
 
     @Test fun theRowOffersTurnOffOnlyWhenItIsOn() {
@@ -62,7 +60,7 @@ class BedtimeTagUiTest {
         compose.onNodeWithText("Turn off").assertDoesNotExist()
         tap("Set up a tag")
         on = true
-        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
         tap("Set up another tag")
         tap("Turn off")
         assertEquals(listOf("set up", "set up", "off"), clicks)
@@ -76,11 +74,11 @@ class BedtimeTagUiTest {
         compose.onNodeWithText("Replace").assertDoesNotExist()
         for (asks in listOf(TagWriteResult.HAS_OTHER_CONTENT, TagWriteResult.HAS_OTHER_BEDTIME_TAG)) {
             step = TagSetupStep.Done(asks)
-            compose.mainClock.advanceTimeBy(500)
+            compose.waitForIdle()
             tap("Replace")
         }
         step = TagSetupStep.Done(TagWriteResult.READY)
-        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
         compose.onNodeWithText("Replace").assertDoesNotExist()
         tap("Done")
         assertEquals(listOf("replace", "replace", "close"), clicks)

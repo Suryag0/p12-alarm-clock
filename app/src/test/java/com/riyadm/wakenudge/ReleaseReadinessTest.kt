@@ -206,6 +206,7 @@ class ReleaseReadinessTest {
         val reviewed = setOf(
             ".MainActivity", ".TilePreferencesAlias", ".engine.SystemEventsReceiver",
             ".widget.NextAlarmWidgetReceiver", ".widget.ClockWidgetReceiver", ".widget.AlarmListWidgetReceiver",
+            ".widget.WorldClockWidgetReceiver",
             ".tile.NextAlarmTileService",
             // Device admin with no policies: only the system can bind it (BIND_DEVICE_ADMIN). See docs/PERMISSIONS.md.
             ".engine.protection.WakeNudgeAdminReceiver",

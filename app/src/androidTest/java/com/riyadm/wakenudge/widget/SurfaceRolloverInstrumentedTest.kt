@@ -47,6 +47,14 @@ class SurfaceRolloverInstrumentedTest {
         assertFalse(armed())
     }
 
+    @Test fun aWorldClocksZonesMoveTheOneAlarmAndDoNotAddAnother() {
+        rollover.sync(true, setOf(java.time.ZoneId.of("Asia/Kathmandu"), java.time.ZoneId.of("America/New_York")))
+        assertTrue(armed())
+        rollover.sync(true)
+        rollover.sync(false)
+        assertFalse("one cancel is enough", armed())
+    }
+
     @Test fun droppingWithNothingArmedIsHarmless() {
         rollover.sync(false)
         rollover.sync(false)

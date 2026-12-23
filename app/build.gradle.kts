@@ -245,6 +245,7 @@ androidComponents {
                         "com.riyadm.wakenudge.widget.NextAlarmWidgetReceiver" to "",
                         "com.riyadm.wakenudge.widget.ClockWidgetReceiver" to "",
                         "com.riyadm.wakenudge.widget.AlarmListWidgetReceiver" to "",
+                        "com.riyadm.wakenudge.widget.WorldClockWidgetReceiver" to "",
                     ),
                 )
             }

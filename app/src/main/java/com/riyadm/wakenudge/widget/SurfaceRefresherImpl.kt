@@ -15,6 +15,7 @@ import com.riyadm.wakenudge.di.AppScope
 import com.riyadm.wakenudge.domain.model.Alarm
 import com.riyadm.wakenudge.domain.model.TimeFormat
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
+import com.riyadm.wakenudge.domain.repository.WorldClockRepository
 import com.riyadm.wakenudge.domain.scheduling.SurfaceRefresher
 import com.riyadm.wakenudge.tile.NextAlarmTileService
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,6 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -41,8 +43,9 @@ import kotlinx.coroutines.sync.withLock
  *
  * The widgets declare no periodic update (it would wake the device every 30 minutes per widget), so everything that can
  * change what they show has to arrive here: alarm and settings changes through the engine, the date rolling over and a
- * language change through [SurfaceEventsReceiver]. A widget is only redrawn when its picture really differs from the
- * one it was last given, which keeps the many redundant calls around a ring (fired, started, snoozed, dismissed) cheap.
+ * language change through [SurfaceEventsReceiver], a city through the world clock list. A widget is only redrawn when its
+ * picture really differs from the one it was last given, which keeps the many redundant calls around a ring (fired,
+ * started, snoozed, dismissed) cheap.
  */
 @Singleton
 class SurfaceRefresherImpl @Inject constructor(
@@ -52,6 +55,8 @@ class SurfaceRefresherImpl @Inject constructor(
     private val signal: RefreshSignal,
     private val rollover: SurfaceRollover,
     private val time: TimeSource,
+    worldClocks: WorldClockRepository,
+    private val worldClockChoices: WorldClockChoices,
 ) : SurfaceRefresher {
 
     private val refresh = CoalescingTrigger(scope, DEBOUNCE_MS) { refreshNow() }
@@ -65,6 +70,12 @@ class SurfaceRefresherImpl @Inject constructor(
                 .map { Triple(it.timeFormat, it.dynamicColor, it.vacation) }
                 .distinctUntilChanged()
                 .drop(1)
+                .collect { refreshAll() }
+        }
+        // A city added, deleted or renamed: no alarm changes, so the engine has no reason to call.
+        scope.launch {
+            worldClocks.observeCities().distinctUntilChanged().drop(1)
+                .catch { Log.w(TAG, "following the world clocks failed", it) }
                 .collect { refreshAll() }
         }
     }
@@ -86,9 +97,15 @@ class SurfaceRefresherImpl @Inject constructor(
         val manager = AppWidgetManager.getInstance(context)
         val ids = PLACEMENTS.associateWith { manager.getAppWidgetIds(ComponentName(context, it.receiver)).toSet() }
         val placed = PLACEMENTS.filter { ids.getValue(it).isNotEmpty() }
+        val worldIds = manager.getAppWidgetIds(ComponentName(context, WorldClockWidgetReceiver::class.java)).toSet()
+        val world = if (worldIds.isEmpty()) null else loadWorldClocks(worldIds)
         // Whenever the surfaces are looked at, the midnight alarm is brought in line with whether any widget exists.
-        rollover.sync(placed.isNotEmpty())
+        rollover.sync(
+            widgetsPlaced = placed.isNotEmpty() || worldIds.isNotEmpty(),
+            worldZones = if (worldIds.isEmpty()) emptySet() else world?.zones ?: worldClockChoices.lastZones(),
+        )
         for (gone in PLACEMENTS - placed.toSet()) ledger.forget(gone.receiver)
+        updateWorldClocks(world, force)
         if (placed.isEmpty()) return
 
         val model = WidgetModelSource(
@@ -106,6 +123,33 @@ class SurfaceRefresherImpl @Inject constructor(
                 ledger.record(placement.receiver, picture, nowMs)
             }
         }
+    }
+
+    private suspend fun loadWorldClocks(widgetIds: Set<Int>): WorldClockModel? {
+        var model: WorldClockModel? = null
+        guarded("world clocks") {
+            model = WorldClockSource(context.surfaceEntry(), widgetIds).load().also { worldClockChoices.rememberZones(it.zones) }
+        }
+        return model
+    }
+
+    private suspend fun updateWorldClocks(model: WorldClockModel?, force: Boolean) {
+        val key = WorldClockWidgetReceiver::class.java
+        if (model == null) return ledger.forget(key)
+        val setting = RenderSetting(Locale.getDefault(), DateFormat.is24HourFormat(context), time.zone())
+        val picture = Triple(model, setting, context.resources.configuration.fontScale)
+        val nowMs = time.nowMillis()
+        if (!force && ledger.isCurrent(key, picture, nowMs)) return
+        guarded("world clock widgets") {
+            WorldClockWidget().updateAll(context)
+            ledger.record(key, picture, nowMs)
+        }
+    }
+
+    /** A world clock widget was given another city: draw it now, even if its picture looks like the last one. */
+    internal suspend fun worldClockChosen() {
+        gate.withLock { ledger.forget(WorldClockWidgetReceiver::class.java) }
+        refreshNow()
     }
 
     private suspend fun guarded(what: String, block: suspend () -> Unit) {

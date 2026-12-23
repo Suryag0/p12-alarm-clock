@@ -107,11 +107,11 @@ list changes, so a new exported component forces a conscious review.
 | `MainActivity` (launcher, `SET_ALARM`, `SHOW_ALARMS`, `SET_TIMER`, `SHOW_TIMERS`) | Launcher and the standard clock intents used by voice assistants and other apps | Extras are clamped (hour 0-23, minute 0-59, label 60 characters, timer 1 second to 24 h). `EXTRA_SKIP_UI` creates an alarm with the user's defaults without the editor, as the platform intends. The caller must be foreground to launch it, so the app visibly opens |
 | `TilePreferencesAlias` | Android opens it on a long-press of the Quick Settings tile | Only navigates to the alarm list |
 | `SystemEventsReceiver` | Boot, app update, clock and time-zone changes | All actions are system-protected broadcasts except the vendor action `QUICKBOOT_POWERON`, which any app can send. It only triggers an idempotent re-registration of alarms |
-| Three widget receivers | App-widget updates | `APPWIDGET_UPDATE` is a protected broadcast, so only the system can send it |
+| Four widget receivers | App-widget updates | `APPWIDGET_UPDATE` is a protected broadcast, so only the system can send it |
 | `NextAlarmTileService` | Quick Settings tile | Protected by `android.permission.BIND_QUICK_SETTINGS_TILE`, which only the system holds |
 | `engine.protection.WakeNudgeAdminReceiver` | Device admin, which the system binds | Protected by `android.permission.BIND_DEVICE_ADMIN`, which only the system holds. It declares no policies and its only code returns the warning shown when it is switched off |
 
-Everything else of the app's own (`RingActivity`, `SafeRingActivity`, `WakeCheckActivity`, `RingService`, `AlarmReceiver`,
+Everything else of the app's own (`RingActivity`, `SafeRingActivity`, `WakeCheckActivity`, `WorldClockConfigActivity`, `RingService`, `AlarmReceiver`,
 `ActionReceiver`, and for the features apart from the alarm `SleepTrackService`, `SleepCleanupReceiver`,
 `SleepClipProvider`, `SleepSoundsService`, `HabitNotificationActivity`, `HabitReminderReceiver` and
 `HabitSystemEventsReceiver`) is not exported. All `PendingIntent`s are created with `FLAG_IMMUTABLE`. The app's one content

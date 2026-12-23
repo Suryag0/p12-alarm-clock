@@ -88,6 +88,10 @@ internal fun openAlarmsAction(context: Context, alarmId: Long? = null): Action {
     return actionStartActivity(intent)
 }
 
+/** Opens the app on its world clock screen, which is also where a city is added. */
+internal fun openWorldClockAction(context: Context): Action =
+    actionStartActivity(appIntent(context, MainActivity.ACTION_SHOW_WORLD_CLOCK))
+
 /** The standard "create an alarm" request, addressed to this app so no chooser appears. */
 internal fun addAlarmAction(context: Context): Action =
     actionStartActivity(appIntent(context, AlarmClock.ACTION_SET_ALARM))

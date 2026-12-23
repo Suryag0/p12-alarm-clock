@@ -7,6 +7,8 @@
     <string name="widget_clock_description">A large live clock with the date and your next alarm.</string>
     <string name="widget_alarm_list_label">Alarm list</string>
     <string name="widget_alarm_list_description">Your alarms at a glance, with a switch for each one.</string>
+    <string name="widget_world_label">World clock</string>
+    <string name="widget_world_description">The time in another city, or in all of your cities.</string>
 
     <!-- Static sample content for the widget picker previews -->
     <string name="widget_preview_time">7:00 AM</string>
@@ -14,6 +16,7 @@
     <string name="widget_preview_list_label">Gym</string>
     <string name="widget_preview_list_time">6:30 PM</string>
     <string name="widget_line_time_day_preview">Tomorrow · Wake up</string>
+    <string name="widget_world_preview_city">Tokyo</string>
 
     <!-- Next-alarm wording shared by the widgets and the quick settings tile -->
     <string name="widget_day_today">Today</string>
@@ -52,6 +55,29 @@
     <string name="widget_item_skipping_next">%1$s · skipping next</string>
     <string name="widget_item_group_off">%1$s · group is off</string>
     <string name="widget_item_label_separator">%1$s · %2$s</string>
+
+    <!-- World clock widget: how far a city is from here. %1$s is a length such as "5 h" or "5 h 45 min". -->
+    <string name="widget_world_ahead">%1$s ahead</string>
+    <string name="widget_world_behind">%1$s behind</string>
+    <!-- The date differs too: "Tomorrow, +5 h", "Yesterday, −9 h" -->
+    <string name="widget_world_day_ahead">%1$s, +%2$s</string>
+    <string name="widget_world_day_behind">%1$s, −%2$s</string>
+    <string name="widget_world_hours">%1$d h</string>
+    <string name="widget_world_minutes">%1$d min</string>
+    <string name="widget_world_hours_minutes">%1$d h %2$d min</string>
+    <string name="widget_world_city_and_note">%1$s · %2$s</string>
+    <string name="widget_world_empty">No clocks yet. Tap to add a city.</string>
+    <string name="widget_world_unknown_zone">This phone does not know the time in %1$s.</string>
+
+    <!-- World clock widget: choosing what it shows -->
+    <string name="widget_world_pick_title">Which clock?</string>
+    <string name="widget_world_pick_all">All my clocks</string>
+    <string name="widget_world_pick_all_note">As many as fit. Follows your list in the app.</string>
+    <string name="widget_world_pick_mine">Your clocks</string>
+    <string name="widget_world_pick_here">On this widget</string>
+    <string name="widget_world_pick_other">Pick another city</string>
+    <string name="widget_world_pick_first">Pick a city</string>
+    <string name="widget_world_pick_other_note">Only for this widget. Your clocks in the app stay as they are.</string>
 
     <!-- Quick settings tile -->
     <string name="tile_label">Alarms</string>

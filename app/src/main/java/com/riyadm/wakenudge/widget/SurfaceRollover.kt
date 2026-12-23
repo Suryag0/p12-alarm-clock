@@ -10,6 +10,7 @@ import android.content.Intent
 import android.util.Log
 import com.riyadm.wakenudge.core.TimeSource
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,11 +21,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * What the widgets say about the next alarm only goes stale in one way that no app event announces: the date changes
- * ("Tomorrow" becomes "Today", a skipped day arrives, a vacation ends). The platform's answer, `updatePeriodMillis`,
+ * What the widgets say goes stale in one way that no app event announces: the date changes ("Tomorrow" becomes "Today", a
+ * skipped day arrives, a vacation ends). The platform's answer, `updatePeriodMillis`,
  * wakes the device every 30 minutes for every placed widget, so the widgets declare no period and this arms ONE alarm
  * for the next local midnight instead. It is a non-waking alarm: if the device sleeps through midnight the refresh
  * happens the moment it wakes, which is also the first moment anybody could look at a widget.
+ *
+ * World clock widgets ("Tomorrow, +5 h") also change at midnight in their city and when the clocks go forward or back
+ * there or here. While one is placed, the same single alarm is set for the earliest of those moments instead.
  */
 @Singleton
 class SurfaceRollover @Inject constructor(
@@ -33,13 +37,16 @@ class SurfaceRollover @Inject constructor(
 ) {
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
 
-    /** Arms the midnight alarm while any widget is on a home screen and cancels it once none is. Idempotent. */
-    fun sync(widgetsPlaced: Boolean) {
+    /**
+     * Arms the alarm while any widget is on a home screen and cancels it once none is. [worldZones] are the zones the
+     * placed world clock widgets show, empty when there is no such widget. Idempotent.
+     */
+    fun sync(widgetsPlaced: Boolean, worldZones: Collection<ZoneId> = emptyList()) {
         try {
             if (widgetsPlaced) {
                 // A small window rather than set(): on Android 8 to 11 an inexact alarm may slip by 75% of the time left,
                 // which could leave "Tomorrow 07:00" on the widget until late morning. Still non-waking.
-                alarmManager.setWindow(AlarmManager.RTC, nextRollover(time.now()).toInstant().toEpochMilli(), ROLLOVER_WINDOW_MS, operation(create = true)!!)
+                alarmManager.setWindow(AlarmManager.RTC, nextRollover(time.now(), worldZones).toInstant().toEpochMilli(), ROLLOVER_WINDOW_MS, operation(create = true)!!)
             } else {
                 operation(create = false)?.let {
                     alarmManager.cancel(it)
@@ -69,23 +76,35 @@ class SurfaceRollover @Inject constructor(
         fun nextRollover(now: ZonedDateTime): ZonedDateTime =
             now.toLocalDate().plusDays(1).atStartOfDay(now.zone).plusSeconds(SLACK_SECONDS)
 
+        /** The same, or sooner when something changes for one of the [worldZones] before that. */
+        fun nextRollover(now: ZonedDateTime, worldZones: Collection<ZoneId>): ZonedDateTime {
+            val midnight = nextRollover(now)
+            val change = WorldClocks.nextChange(now, worldZones)?.atZone(now.zone)?.plusSeconds(SLACK_SECONDS)
+            return if (change != null && change.isBefore(midnight)) change else midnight
+        }
+
         /** True while at least one of WakeNudge's widgets is placed on a home screen. */
         fun anyWidgetPlaced(context: Context): Boolean {
             val manager = AppWidgetManager.getInstance(context)
             return WIDGET_RECEIVERS.any { manager.getAppWidgetIds(ComponentName(context, it)).isNotEmpty() }
         }
 
+        fun worldClockPlaced(context: Context): Boolean =
+            AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, WorldClockWidgetReceiver::class.java)).isNotEmpty()
+
         internal val WIDGET_RECEIVERS: List<Class<out BroadcastReceiver>> = listOf(
             NextAlarmWidgetReceiver::class.java,
             ClockWidgetReceiver::class.java,
             AlarmListWidgetReceiver::class.java,
+            WorldClockWidgetReceiver::class.java,
         )
     }
 }
 
 /**
- * The few things that can make a widget wrong without any alarm changing: the date rolling over (see
- * [SurfaceRollover]) and the user switching language, which changes every word and date format the widgets drew.
+ * The few things that can make a widget wrong without any alarm changing: the date rolling over, here or in a
+ * world clock's city (see [SurfaceRollover]), and the user switching language, which changes every word and date format
+ * the widgets drew.
  */
 class SurfaceEventsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

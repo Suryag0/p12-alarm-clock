@@ -269,6 +269,36 @@
                 android:resource="@xml/widget_alarm_list_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.WorldClockWidgetReceiver"
+            android:directBootAware="false"
+            android:exported="true"
+            android:label="@string/widget_world_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_world_clock_info" />
+        </receiver>
+
+        <!--
+            "Which clock?", when a world clock widget is placed or long-pressed. Not exported: launchers open it through the
+            system (AppWidgetHost.startAppWidgetConfigureActivityForResult), which acts as this app. Without it the widget
+            shows the first clock of the list.
+        -->
+        <activity
+            android:name=".widget.WorldClockConfigActivity"
+            android:directBootAware="false"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.WakeNudge"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!--
             Date rollover and language changes make a widget stale without any alarm changing; both ask for one redraw.
             The widgets themselves declare no periodic update, so nothing else wakes the app for them.

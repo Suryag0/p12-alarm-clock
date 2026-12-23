@@ -8,6 +8,7 @@ import com.riyadm.wakenudge.domain.repository.AlarmRepository
 import com.riyadm.wakenudge.domain.repository.ExceptionRepository
 import com.riyadm.wakenudge.domain.repository.GroupRepository
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
+import com.riyadm.wakenudge.domain.repository.WorldClockRepository
 import com.riyadm.wakenudge.domain.scheduling.AlarmScheduler
 import com.riyadm.wakenudge.domain.scheduling.NextTriggerCalculator
 import com.riyadm.wakenudge.domain.scheduling.SurfaceRefresher
@@ -89,6 +90,8 @@ interface SurfaceEntryPoint {
     fun refreshSignal(): RefreshSignal
     fun refresher(): SurfaceRefresherImpl
     fun rollover(): SurfaceRollover
+    fun worldClocks(): WorldClockRepository
+    fun worldClockChoices(): WorldClockChoices
 }
 
 fun Context.surfaceEntry(): SurfaceEntryPoint =

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Attributes from Android 12 (targetCell*, previewLayout) are ignored by older launchers; the min* sizes cover them.
+    updatePeriodMillis is 0 on purpose: a periodic update wakes the device (and starts this app) every 30 minutes for every
+    placed widget. The clocks tick in the launcher; other redraws are event-driven, see SurfaceRefresherImpl and SurfaceRollover.
+    "reconfigurable" (Android 9, offered by launchers from Android 12) puts the choice of city behind a long press as well.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
+    android:configure="com.riyadm.wakenudge.widget.WorldClockConfigActivity"
+    android:description="@string/widget_world_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minHeight="180dp"
+    android:minResizeHeight="40dp"
+    android:minResizeWidth="110dp"
+    android:minWidth="110dp"
+    android:previewLayout="@layout/widget_preview_world_clock"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="3"
+    android:targetCellWidth="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

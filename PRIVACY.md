@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 9 December 2026_
+_Last updated: 23 December 2026_
 
 **WakeNudge: Alarm Clock** ("WakeNudge", "the app") is a free, open-source alarm clock. This policy explains what the
 app does with information. Short version: **everything stays on your phone.**
@@ -20,6 +20,8 @@ app does with information. Short version: **everything stays on your phone.**
   sound picker only while you record your own alarm sound, after you tap Record. Listening happens on the phone; at most
   three short snore clips a night are kept, for 7 days, and a recording you make is kept as the alarm's sound until no
   alarm uses it. See "Sleep tracking and the microphone" and "Recording your own alarm sound" below.
+- **Sleep from Health Connect:** off by default. If you switch it on, the app reads the sleep your watch or another app
+  recorded, on the phone, and shows it. It writes nothing there and keeps no copy. See "Sleep from Health Connect" below.
 - **Events for automation apps:** off by default. If you switch them on, any app on your phone can receive when an alarm
   rings, is snoozed, dismissed or missed, with its label. See "Events for automation apps" below.
 - We (the developer) receive no data from the app, so we hold nothing about you.
@@ -47,6 +49,7 @@ created by you using the app and is used only to make the app work:
 | For the NFC mission: the identifier of the tag you chose | To check that you tapped the same tag |
 | Habits (name, icon, colour, due days, reminder time, order, creation date) and the days you ticked, in `habits.db` | The habit tracker, its streaks, the Report tab's Habits section and reminders. **Part of the backup file** |
 | Sleep nights, in `sleep.db`: when each night started and ended and why, whether the microphone was on and when it stopped, and for every 30 seconds a few numbers saying how much the phone moved and, with Record snoring on, how loud the room was and how many snores were heard | The night's estimate and the Report tab's Sleep section. The motion readings themselves are never stored. Deleted after a year. **Never part of a backup** |
+| Whether "Use sleep from Health Connect" is on, and when reading was first allowed | To read only if you want it, and to tell you which weeks Health Connect does not share. The sleep itself is not stored. **Never part of a backup** |
 | Snore clips (only with Record snoring on): at most three a night, each 10 seconds or less, compressed, with when it was recorded and how loud it was | So you can listen to them. Deleted after 7 days. **Never part of a backup** |
 | The last sleep-sounds mix, in `sleep_sounds.db`: which sounds, their levels, the timer and, if you added one, the address of your audio file (not a copy) | So the mix is there next time. **Never part of a backup** |
 | For the photo mission: a compact **fingerprint** of the scene (a 32×32 grayscale layout and a colour histogram, a few hundred bytes) and a **tiny reference thumbnail** (about 80 pixels on its longest side, a few kilobytes) | The fingerprint checks that the camera is looking at the same place. The thumbnail shows you in the alarm editor what to photograph. **The full-resolution photo is never saved**, and the fingerprint cannot be turned back into a recognisable picture |
@@ -102,6 +105,20 @@ sound, and keeps nothing once the page closes.
 **Smart wake** (off by default) uses the same movement numbers, on the phone, while tracking runs: when you move after
 having slept, within the window you chose before your next alarm, it rings that alarm early. It is a rule of thumb from
 movement, not a measurement of sleep stages. Nothing is stored for it beyond the window you chose.
+
+## Sleep from Health Connect
+
+Health Connect is Android's own store for health data, on your phone. "Use sleep from Health Connect" (off by default, in
+the Report tab under Sleep and in Track my sleep) lets WakeNudge **read** the sleep other apps put there: when each night
+started and ended, its stages, and which app recorded it. Health Connect asks you first, and sleep is the only thing
+WakeNudge asks for. It never writes to Health Connect, does not read in the background and does not ask for data from
+before the 30 days Health Connect shares by itself.
+
+The nights are read while you look at a sleep screen, on the phone, and shown in your sleep report, sleep score and sleep
+debt. They are kept in memory only: WakeNudge does not save a copy, does not put them in the backup file or the sleep
+export, and sends them nowhere. They have no effect on any alarm, smart wake included. Switch it off and reading stops at
+once; you can also take the permission back in Health Connect. Deleting a night in WakeNudge deletes only what this phone
+recorded, not the other app's night.
 
 ## Recording your own alarm sound
 

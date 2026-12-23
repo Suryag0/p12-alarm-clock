@@ -18,7 +18,8 @@ Three things people asked for on GitHub. All of them are optional, work without 
 - **Bedtime tag** ([#12](https://github.com/riyadmondol2006/WakeNudge/issues/12)): stick an NFC tag by your bed and touch
   it with your unlocked phone to start sleep tracking. Set it up in Track my sleep, under "Bedtime tag". Touching it
   again never ends the night, it does nothing while an alarm is on, and only tags you set up on this phone can start
-  tracking. The app asks before it replaces anything on a tag and never locks one. You can use the same tag for the NFC
+  tracking. In the 15 minutes after a night or an alarm ends a touch starts nothing, so a phone lying on the tag does not
+  begin a new night as you get up; the Start button still works. The app asks before it replaces anything on a tag and never locks one. You can use the same tag for the NFC
   mission
 - **Sleep from Health Connect** ([#16](https://github.com/riyadmondol2006/WakeNudge/issues/16)): switch on "Use sleep from
   Health Connect" in the Report tab under Sleep, or in Track my sleep, and the nights your watch or another app recorded

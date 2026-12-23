@@ -925,7 +925,8 @@ where it fits, an application record so that no other app is offered it. Android
 activity is exported, so any app can send the same intent with anything in it: it compares the token in constant time and
 passes only a yes or no to Track my sleep through `BedtimeTagInbox`, in memory, never in an intent, and dropped after 30
 seconds. `BedtimeTagPolicy` then decides, and has no outcome that stops tracking: an alarm that is on comes first
-(nothing opens), then the token, then a running night, then a pending snooze, then the same permissions the Start button
+(nothing opens), then the token, then a running night, then a pending snooze, then 15 minutes after a night or an alarm
+ended by hand (Android reads a tag again when a phone lying on it is unlocked), then the same permissions the Start button
 asks for. Tracking starts from the visible screen, as the button does. The token is in no backup, so a restored phone has
 no bedtime tag. The NFC mission keeps reader mode on until its screen is gone and lets go of a tag with
 `NfcAdapter.ignore`, so a mission tag that is the bedtime tag too does not start tracking as the alarm ends.

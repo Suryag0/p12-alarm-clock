@@ -18,7 +18,6 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.Switch
-import androidx.glance.appwidget.SwitchDefaults
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.components.CircleIconButton
 import androidx.glance.appwidget.components.FilledButton
@@ -177,12 +176,7 @@ private fun AlarmRow(alarm: Alarm, model: WidgetModel, formatter: SurfaceText) {
             checked = alarm.enabled,
             modifier = GlanceModifier.semantics { contentDescription = context.getString(R.string.widget_switch_description, time) },
             onCheckedChange = actionRunCallback<ToggleAlarmCallback>(actionParametersOf(AlarmIdKey to alarm.id)),
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = GlanceTheme.colors.onPrimary,
-                checkedTrackColor = GlanceTheme.colors.primary,
-                uncheckedThumbColor = GlanceTheme.colors.outline,
-                uncheckedTrackColor = GlanceTheme.colors.surfaceVariant,
-            ),
+            colors = widgetSwitchColors(model.settings.dynamicColor),
         )
     }
 }

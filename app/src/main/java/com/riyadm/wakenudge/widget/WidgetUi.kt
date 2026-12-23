@@ -4,7 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.AlarmClock
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.glance.ColorFilter
@@ -12,11 +16,15 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.action.Action
+import androidx.glance.appwidget.SwitchColors
+import androidx.glance.appwidget.SwitchDefaults
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Box
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
@@ -37,6 +45,26 @@ internal fun WidgetTheme(dynamicColor: Boolean, content: @Composable () -> Unit)
     } else {
         GlanceTheme(colors = BrandColors, content = content)
     }
+}
+
+/**
+ * The theme's colours for a switch, as plain colours. With wallpaper colours on, those of `GlanceTheme` are references to
+ * system resources, which Glance refuses for a switch: it then shows "Can't show content" in place of the whole widget.
+ */
+@Composable
+internal fun widgetSwitchColors(dynamicColor: Boolean): SwitchColors {
+    val context = LocalContext.current
+    val wallpaper = dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val light = if (wallpaper) dynamicLightColorScheme(context) else LightColors
+    val dark = if (wallpaper) dynamicDarkColorScheme(context) else DarkColors
+    fun color(of: ColorScheme.() -> Color) = ColorProvider(day = light.of(), night = dark.of())
+    // The track is drawn faintly, so it is the thumb that has to say "on".
+    return SwitchDefaults.colors(
+        checkedThumbColor = color { primary },
+        checkedTrackColor = color { primary },
+        uncheckedThumbColor = color { outline },
+        uncheckedTrackColor = color { outline },
+    )
 }
 
 /**

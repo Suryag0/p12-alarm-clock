@@ -6,8 +6,8 @@ An alarm clock is judged on the one morning it fails, so testing is split by wha
 |---|---|---|
 | **JVM unit tests** (1517, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV; repeat patterns, recorded-sound rules, sleep debt, breathing pacing and the nap alarm; and the fixes from the bug hunt (a ring kept quiet by a call, a ring whose start is on its way, smart wake's early ring, a wrong clock, the ring screen handed from one ring to the next); and the world clock widget's words, layout and redraw times, the bedtime tag's token and rules, and nights from Health Connect |
 | **Fuzz tests** (14, part of the JVM tests) | Your computer | 20,000 seeded random alarm/clock/zone combinations never crash the scheduler or yield a time in the past; corrupted and hostile backup files are rejected or sanitised, never half-applied; random commands from stale buttons, keys and forged claims never end a ring whose missions are unfinished |
-| **Instrumented engine tests** (179, with the migration, update-state and widget tests, the 10 sleep and habit storage tests, the 4 smart wake tests, the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests; 6 of them are new with the bug-hunt fixes and 17 with the world clock widget and the bedtime tag, and those 23 **have not run on a device yet**) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
-| **Instrumented UI tests** (110, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, the 4 of `BreatheUiTest`, and the 6 of `RingTakeoverUiTest`, which are new with the bug-hunt fixes, as the 4 of `BedtimeTagUiTest` and the 5 of `HealthConnectUiTest` are with their features; those 15 **have not run on a device yet**) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
+| **Instrumented engine tests** (183, with the migration, update-state and widget tests, the 10 sleep and habit storage tests, the 4 smart wake tests, the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests; and the 4 of `WidgetsDrawInstrumentedTest`) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
+| **Instrumented UI tests** (110, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, the 4 of `BreatheUiTest`, and the 6 of `RingTakeoverUiTest`, the 4 of `BedtimeTagUiTest` and the 5 of `HealthConnectUiTest`) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
 
 Run the JVM tests with `./gradlew :app:testDebugUnitTest`. For the instrumented tests see the warning in the README:
 **target exactly one device**.
@@ -316,8 +316,8 @@ widget buttons are covered by the release build's constructor check, not by a ta
 plain class so it could be tested here (`RingScreenExit`, `RingMode`, `MissionChain`, `RingSilence`, `RingStarts`,
 `ClockJumps`, the `Mic` interface under `MicTake`).
 
-**Nothing in this section has run on a phone.** The 12 new device tests compile (`:app:compileDebugAndroidTestKotlin`)
-and have not been run; what to do on the phone is under "Fixes from the bug hunt: still to check on a device".
+The 12 new device tests pass on the Pixel 6 (23 December 2026). What was tried by hand is under "Verified on a real
+device", what is left is under "Fixes from the bug hunt: still to check on a device".
 
 New test classes:
 
@@ -413,7 +413,7 @@ Added to existing classes:
 - `LowBatteryTest`, `TonightCheckTest` and `TriggerAndRescueTest` only pass `TriggerHandler` its new
   `MissedAlarmRecovery` argument.
 
-Device tests added (12; they compile, **none has run on a device**), taking the device suite from 251 to 263 tests in 31
+Device tests added (12), taking the device suite from 251 to 263 tests in 31
 classes:
 
 - `RingTakeoverUiTest` (6, new): one ring taking over the screen of another in the same composition. A plain alarm
@@ -455,9 +455,9 @@ manifest check, the release build's constructor check and lint (no errors) pass.
   `HealthConnectGuardTest` (4) run against a fake: one app per night, a night both recorded, naps, odd sessions, other time
   zones, refused and withdrawn permission, slow and failing reads. `SleepScoreTest` compares the score of the phone's own
   nights with the old formula on 20,000 random nights: unchanged.
-- **Device tests** (26 new, 289 in all, in 35 classes): `WorldClockWidgetInstrumentedTest` (7), `BedtimeTagInstrumentedTest`
-  (9), `BedtimeTagUiTest` (4), `HealthConnectUiTest` (5) and one more in `SurfaceRolloverInstrumentedTest`. They compile;
-  **none has run on a device**. What to do by hand is under "still to check on a device".
+- **Device tests** (30 new, 293 in all, in 36 classes): `WorldClockWidgetInstrumentedTest` (7), `BedtimeTagInstrumentedTest`
+  (9), `BedtimeTagUiTest` (4), `HealthConnectUiTest` (5), `WidgetsDrawInstrumentedTest` (4: all four widgets drawn with and
+  without wallpaper colours) and one more in `SurfaceRolloverInstrumentedTest`. All pass on the Pixel 6.
 
 ## Verified on a real device
 
@@ -541,6 +541,39 @@ Pixel 6, debug build, 1 December 2026.
   the automation switch (the app logged that it started sending), and the app chooser worked; an alarm with Calculator
   chosen rang over the lock screen and Calculator opened after the dismissal. No crash in the log.
 - The alarm volume was restored to its earlier level after every ring.
+
+### The bug-hunt fixes, the world clock widget, the bedtime tag and Health Connect on the phone
+
+Pixel 6, Android 17, 23 December 2026.
+
+- **The device suite**: 36 classes, 293 tests, all passed. The first run had 3 failures. `BedtimeTagUiTest` stopped the clock and
+  then waited for a scroll that needs it, and took `BreatheUiTest` down with it. `HealthConnectUiTest` was right: Health
+  Connect's page could be opened by name but not by its action, now both work.
+- **Two bugs found by hand, in the widgets**, neither seen by any test before:
+  - **The alarm list widget showed "Can't show content"** as soon as there was an alarm and wallpaper colours were on (the
+    default, Android 12 and later): Glance's switches do not accept the wallpaper's colours. Not new, it was so since the
+    widget exists. `WidgetsDrawInstrumentedTest` now draws all four widgets, with and without those colours.
+  - **A world clock widget turned into a next-alarm widget** when an alarm changed, in the release build only: R8 had
+    merged the two widget classes, and Glance finds a kind of widget by its class. They are kept apart now, and
+    `verifyReflectiveConstructorsRelease` fails if any widget's class is merged, renamed or removed (it failed before the
+    rule).
+- **The release build, by hand**:
+  - **World clock widget**: "Which clock?" opened when it was placed; going back left no widget; New York through "Pick
+    another city" showed 5:34 AM and "11 h behind" at 4:34 PM; it went on ticking; made short it became one line. It kept
+    its city through an app update and through Skip next and Undo skip.
+  - **Next alarm widget**: Skip next moved it to Friday with "Skipping Thu, Dec 24", Undo skip brought Thursday back.
+  - **Alarm list widget**: every alarm with its switch, after the fix above. Switching the 7:15 alarm off took it out of
+    `dumpsys alarm`, switching it on put it back.
+  - **Two alarms in the same minute**: with the phone in use, and again locked. Ending the first brought up the second at
+    once, ringing; on the locked phone its own screen was still there after 4 seconds.
+  - **Bedtime tag**: the phone looks for tags only while the set-up sheet is open. A forged tag opened Track my sleep with
+    "isn't set up on this phone" and started nothing, and did nothing at all over a ringing alarm. No real tag was at hand:
+    writing and touching one is still to do.
+  - **Health Connect**: Android's question offers Sleep only, and its privacy link opens our page. Refusing, allowing and
+    taking the permission back each showed the right row. Two nights written by a throwaway app, one with stages and one
+    without, came out with the right times and stages, "From" the app's name and "Not recorded, so not counted" for the
+    missing parts. They were deleted from Health Connect afterwards and left the report at once.
+  - No crash in the log. The volumes were left as they were.
 
 ### Rotating repeats, the recorded sound, sleep debt, Breathe and the nap alarm on the phone
 
@@ -655,8 +688,8 @@ These could not be done safely or at all in the development setup. They are the 
 In short, nobody has yet seen on a device: ringing before the first unlock on a phone with a PIN, three-button navigation,
 split screen, Clear all, a 5-press SOS, the lock-screen Emergency dialer during a ring, the restricted-settings steps after
 a browser install, any phone but the one Pixel 6, a TalkBack walkthrough, right-to-left on the new controls, a real
-ring longer than about 13 minutes, any of the fixes from the bug hunt, the world clock widget, the bedtime tag, sleep from
-Health Connect, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
+ring longer than about 13 minutes, a real NFC tag, a real night from a watch, most of the fixes from the bug hunt tried by
+hand, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
 the table. What was checked of rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm is under
 "Verified on a real device"; the rest is listed after the table.
 
@@ -696,7 +729,7 @@ the table. What was checked of rotating repeats, the recorded alarm sound, sleep
 | **TalkBack** end to end, and **right-to-left** on the new controls (How hard?, More options, Protection, Focus Tap, the way-out chain) | Content descriptions and large-text/RTL are tested for the older screens and UI tests that pass on the Pixel 6 cover some of the new ones (`FocusTapUiTest` in RTL); a TalkBack walkthrough and an RTL pass over the new controls on the phone were not done |
 | **Headphones / Bluetooth** routing | Policies tested on the JVM; no real headset was connected (see also the row above) |
 | **Tablets and foldables** | Layout adapts by window size; not seen on such hardware |
-| Widgets and tile **placed and interacted with** | Registered, not added to a home screen or tile layout (that would change the owner's launcher). Because of that nobody saw that Skip next, Undo skip and the list widget's switches did nothing in release builds until the bug hunt read R8's output. The keep rule and the build check are in; a tap on each button in a release build is still to do (see the list below) |
+| The Quick Settings **tile** and the **clock widget** placed and used, and any widget on another launcher | On the Pixel launcher the next alarm, alarm list and world clock widgets were placed and their buttons used in a release build (see "Verified on a real device"). The tile was registered, not added to a tile layout |
 | Android 17 **background-audio hardening** | On the Pixel 6 it logs `AudioHardening ... would be ignored/muted ... level: full` at ring start while the volume changes and the sound plays (above). A later platform update could enforce more |
 
 ### The world clock widget, the bedtime tag and sleep from Health Connect: still to check on a device
@@ -741,7 +774,8 @@ a minified one.
 
 ### Fixes from the bug hunt: still to check on a device
 
-None of the fixes has run on a phone. The steps below are the ones the fixes need, the most important first. Useful for
+The device tests pass and steps 2 and 4, and the plain half of step 3, were done on the Pixel 6 (see "Verified on a real
+device"); everything else below is still to do, the most important first. Useful for
 the run: `adb logcat` for crashes (the line to look for in step 2 is "did not then call Service.startForeground"),
 Alarm Health's diagnostics log, and `adb logcat -s SleepTracker Automation`.
 

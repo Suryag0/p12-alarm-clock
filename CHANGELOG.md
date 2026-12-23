@@ -7,8 +7,9 @@ Releases are built and published automatically from `main` and numbered `MAJOR.M
 ## A world clock widget, a bedtime tag and sleep from Health Connect
 
 Three things people asked for on GitHub. All of them are optional, work without the internet and leave every alarm alone.
-The tests on the computer pass (1517, 122 of them new), and so do the debug and release builds. **They have not been tried
-on a phone yet**; [docs/TESTING.md](docs/TESTING.md) lists what to check.
+The tests on the computer pass (1517, 122 of them new), as do all 293 tests on a phone, and the release build was tried by
+hand on a Pixel 6 with Android 17. Setting up and touching a **real NFC tag has not been tried yet**;
+[docs/TESTING.md](docs/TESTING.md) lists what was seen and what is left to check.
 
 ### Added
 - **World clock widget** ([#10](https://github.com/riyadmondol2006/WakeNudge/issues/10)): the time and date in another
@@ -29,6 +30,10 @@ on a phone yet**; [docs/TESTING.md](docs/TESTING.md) lists what to check.
   night this phone tracked too is shown once: times and stages from the other app, sounds and clips from the phone. Off
   by default and read-only: sleep is the only health data the app can ask for, and it keeps no copy
 
+### Fixed
+- The **alarm list widget** showed "Can't show content" instead of your alarms on Android 12 and later, unless wallpaper
+  colours were switched off in the app. It shows them now, with a switch for each
+
 ### Changed
 - Parts of a sleep score with nothing recorded, such as the time to fall asleep on some watches, are left out and marked
   "Not recorded", and the rest counts for the whole 100. Scores of nights tracked by this phone stay the same
@@ -47,9 +52,9 @@ on a phone yet**; [docs/TESTING.md](docs/TESTING.md) lists what to check.
 The whole app was read again, in three parts, for ways an alarm could fail to ring, fail to stop, or lose something of
 yours. 32 suspected bugs came out of it: 28 are fixed, one is fixed in part, one turned out not to be a bug, and two
 are left as they are, with the reasons below; one more, found while fixing, is fixed too. Each fix has a test on the
-computer (1395 tests pass, 124 of them new), and the debug and release builds and the offline check pass. **None of it has run on a phone yet**: the 12 new device tests compile but
-have not been run, and no fix was tried by hand. [docs/TESTING.md](docs/TESTING.md) lists what to check on a phone, in
-order.
+computer (1395 tests pass, 124 of them new), and the debug and release builds and the offline check pass. The 12 new device
+tests pass on a Pixel 6, and the widget buttons and two alarms in the same minute were tried there by hand. The rest was
+not tried by hand; [docs/TESTING.md](docs/TESTING.md) lists what is left to check on a phone, in order.
 
 ### Fixed
 - An alarm that came due during a phone call, or a call in an app, could time out without ever making a sound, and its

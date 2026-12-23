@@ -96,17 +96,45 @@ class BedtimeTagTest {
     /** Every combination, against the rules written out one by one. */
     @Test fun `the whole decision table`() {
         val yesNo = listOf(false, true)
-        for (alarm in yesNo) for (right in yesNo) for (tracking in yesNo) for (snoozed in yesNo) for (missing in yesNo) {
-            val got = BedtimeTagPolicy.decide(alarm, right, tracking, snoozed, missing)
-            val name = "alarm=$alarm token=$right tracking=$tracking snoozed=$snoozed missing=$missing"
+        for (alarm in yesNo) for (right in yesNo) for (tracking in yesNo) for (snoozed in yesNo) for (justUp in yesNo) for (missing in yesNo) {
+            val got = BedtimeTagPolicy.decide(alarm, right, tracking, snoozed, justUp, missing)
+            val name = "alarm=$alarm token=$right tracking=$tracking snoozed=$snoozed justUp=$justUp missing=$missing"
             if (alarm) assertEquals(name, BedtimeTagOutcome.LEAVE_THE_ALARM, got)
             if (!alarm && !right) assertEquals(name, BedtimeTagOutcome.NOT_SET_UP, got)
             if (!alarm && right && tracking) assertEquals(name, BedtimeTagOutcome.ALREADY_TRACKING, got)
             if (!alarm && right && !tracking && snoozed) assertEquals(name, BedtimeTagOutcome.ALARM_SNOOZED, got)
-            if (!alarm && right && !tracking && !snoozed) assertEquals(name, if (missing) BedtimeTagOutcome.ASK_THEN_START else BedtimeTagOutcome.START, got)
+            if (!alarm && right && !tracking && !snoozed && justUp) assertEquals(name, BedtimeTagOutcome.JUST_UP, got)
+            if (!alarm && right && !tracking && !snoozed && !justUp) assertEquals(name, if (missing) BedtimeTagOutcome.ASK_THEN_START else BedtimeTagOutcome.START, got)
             val starts = got == BedtimeTagOutcome.START || got == BedtimeTagOutcome.ASK_THEN_START
-            assertEquals("$name may start only with the right token, no alarm and nothing running", right && !alarm && !tracking && !snoozed, starts)
+            assertEquals("$name may start only with the right token, no alarm and nothing running", right && !alarm && !tracking && !snoozed && !justUp, starts)
         }
+    }
+
+    /** The phone lay on the tag all night: unlocking it after the alarm makes Android read the tag once more. */
+    @Test fun `right after a night or an alarm a touch starts nothing`() {
+        val now = 1_000_000_000L
+        val night = now - 8 * 3_600_000L
+        val justNow = now - 60_000L
+        val longAgo = now - BedtimeTagPolicy.JUST_UP_MS
+        assertTrue("a night that just ended", BedtimeTagPolicy.justUp(now, night..justNow, null))
+        assertTrue("an alarm that was just dismissed, tracked or not", BedtimeTagPolicy.justUp(now, null, justNow))
+        assertTrue("the older of the two does not hide the newer", BedtimeTagPolicy.justUp(now, night..longAgo, justNow))
+        assertTrue("to the last moment", BedtimeTagPolicy.justUp(now, null, longAgo + 1))
+        assertFalse("both long ago", BedtimeTagPolicy.justUp(now, night..longAgo, longAgo))
+        assertFalse("nothing yet", BedtimeTagPolicy.justUp(now, null, null))
+    }
+
+    @Test fun `trying the tag out a few times in a row works`() {
+        val now = 1_000_000_000L
+        val short = SleepLimits.SHORT_SESSION_MS - 1
+        assertFalse(BedtimeTagPolicy.justUp(now, (now - 1_000 - short)..(now - 1_000), null))
+        assertTrue(BedtimeTagPolicy.justUp(now, (now - 1_000 - SleepLimits.SHORT_SESSION_MS)..(now - 1_000), null))
+    }
+
+    @Test fun `an end in the future, after the clock was set back, does not block the tag`() {
+        val now = 1_000_000_000L
+        assertFalse(BedtimeTagPolicy.justUp(now, null, now + 3_600_000L))
+        assertFalse(BedtimeTagPolicy.justUp(now, (now - 3_600_000L)..(now + 3_600_000L), null))
     }
 
     // ---- writing ---------------------------------------------------------------------------------------------------

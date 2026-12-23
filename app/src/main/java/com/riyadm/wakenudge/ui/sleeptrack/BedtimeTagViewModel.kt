@@ -6,6 +6,8 @@ import android.nfc.Tag
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.riyadm.wakenudge.core.TimeSource
+import com.riyadm.wakenudge.data.sleep.SleepRepository
+import com.riyadm.wakenudge.domain.model.AlarmOutcome
 import com.riyadm.wakenudge.domain.repository.HistoryRepository
 import com.riyadm.wakenudge.domain.sleep.BedtimeTagFormat
 import com.riyadm.wakenudge.domain.sleep.BedtimeTagOutcome
@@ -51,6 +53,7 @@ class BedtimeTagViewModel @Inject constructor(
     private val tracker: SleepTracker,
     private val rings: RingSessionStore,
     private val history: HistoryRepository,
+    private val nights: SleepRepository,
     private val time: TimeSource,
 ) : ViewModel() {
     val adapter: NfcAdapter? = runCatching { NfcAdapter.getDefaultAdapter(context) }.getOrNull()
@@ -69,20 +72,32 @@ class BedtimeTagViewModel @Inject constructor(
     /** Decides about the waiting touch with everything as it is now, or null when there is none. */
     suspend fun answer(permissionMissing: () -> Boolean): BedtimeTagOutcome? {
         val tap = inbox.take() ?: return null
-        val snoozed = tap.tokenMatches && snoozePending()
+        val snoozed = tap.tokenMatches && known { snoozePending() }
+        val justUp = tap.tokenMatches && known { gotUpJustNow() }
         return BedtimeTagPolicy.decide(
             alarmOn = rings.current != null || rings.isUiVisible.value,
             tokenMatches = tap.tokenMatches,
             tracking = tracker.isActive,
             snoozed = snoozed,
+            justUp = justUp,
             permissionMissing = permissionMissing(),
         )
     }
 
-    /** Only read, and only what is known for sure: a history that cannot be read does not keep anyone from tracking. */
-    private suspend fun snoozePending(): Boolean = try {
+    private suspend fun snoozePending(): Boolean {
         val now = time.nowMillis()
-        history.withFollowUps().any { it.snoozeUntil > now }
+        return history.withFollowUps().any { it.snoozeUntil > now }
+    }
+
+    private suspend fun gotUpJustNow(): Boolean = BedtimeTagPolicy.justUp(
+        now = time.nowMillis(),
+        lastNight = nights.lastNightSpan(),
+        alarmEndedAt = history.recent(RECENT_ALARMS).filter { it.outcome in ENDED_BY_HAND }.mapNotNull { it.endedAt }.maxOrNull(),
+    )
+
+    /** Only what is known for sure counts: storage that cannot be read does not keep anyone from tracking. */
+    private suspend fun known(check: suspend () -> Boolean): Boolean = try {
+        check()
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -140,5 +155,13 @@ class BedtimeTagViewModel @Inject constructor(
             }
             _step.value = TagSetupStep.Done(result)
         }
+    }
+
+    private companion object {
+        /** Several alarms can end within the same few minutes. */
+        const val RECENT_ALARMS = 10
+
+        /** Not an alarm nobody answered: whoever slept through it did not get up. */
+        val ENDED_BY_HAND = setOf(AlarmOutcome.DISMISSED, AlarmOutcome.EMERGENCY_STOPPED)
     }
 }

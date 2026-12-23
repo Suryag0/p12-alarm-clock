@@ -45,7 +45,7 @@ object SleepDebt {
             .filterKeys { it in first..today }
             // A session in which no sleep was found (no ten calm minutes) says the tracker saw none, not that there was
             // none: like the score, it does not make the day a tracked one.
-            .filterValues { day -> day.any { !it.short && it.summary.latencyMs != null } }
+            .filterValues { day -> day.any { !it.short && it.summary.sleepFound } }
             .mapValues { (_, day) -> day.sumOf { it.summary.asleepMs } }
         if (asleepByDay.size < MIN_TRACKED_DAYS) return Result.TooFewNights(asleepByDay.size)
         val needMs = needMinutes.coerceAtLeast(0) * MINUTE_MS

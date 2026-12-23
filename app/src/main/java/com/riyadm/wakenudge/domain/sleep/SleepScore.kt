@@ -16,6 +16,9 @@ import kotlin.math.roundToInt
  *
  * Between the ends each part changes in a straight line. A night gets no score when it has no estimate, is short (under
  * an hour) or no sleep was found in it.
+ *
+ * A night read from Health Connect may have no data for some parts ([NightSummary.notRecorded]). Those are left out, not
+ * counted as zero or as full points, and the points of the others are scaled to 100. The app's own nights have every part.
  */
 object SleepScore {
     const val MAX = 100
@@ -24,6 +27,7 @@ object SleepScore {
 
     enum class Band { GREAT, GOOD, FAIR, POOR }
 
+    /** [parts] holds the parts that have data, each with its own points (not scaled). */
     data class Score(val total: Int, val parts: Map<Part, Int>) {
         val band: Band get() = bandOf(total)
     }
@@ -32,20 +36,23 @@ object SleepScore {
     private const val MINUTE = 60_000L
 
     fun of(summary: NightSummary): Score? {
-        if (!summary.hasEstimate || summary.short || summary.inBedMs <= 0) return null
-        val latency = summary.latencyMs ?: return null
+        if (!summary.sleepFound || summary.short || summary.inBedMs <= 0) return null
         val asleepHours = summary.asleepMs.toDouble() / HOUR
         val asleep = when {
             asleepHours > 9.0 -> (Part.ASLEEP.max - 4 * (asleepHours - 9.0)).coerceAtLeast(28.0)
             else -> Part.ASLEEP.max * ramp(asleepHours, 4.0, 7.0)
         }
-        val parts = mapOf(
+        val all = mapOf(
             Part.ASLEEP to asleep.roundToInt(),
-            Part.LATENCY to (Part.LATENCY.max * (1 - ramp(latency.toDouble() / MINUTE, 20.0, 60.0))).roundToInt(),
+            Part.LATENCY to (Part.LATENCY.max * (1 - ramp((summary.latencyMs ?: 0L).toDouble() / MINUTE, 20.0, 60.0))).roundToInt(),
             Part.AWAKE to (Part.AWAKE.max * (1 - ramp(summary.awakeAfterOnsetMs.toDouble() / MINUTE, 20.0, 90.0))).roundToInt(),
             Part.EFFICIENCY to (Part.EFFICIENCY.max * ramp(summary.asleepMs.toDouble() / summary.inBedMs, 0.6, 0.9)).roundToInt(),
         )
-        return Score(parts.values.sum().coerceIn(0, MAX), parts)
+        val parts = all - summary.notRecorded
+        val possible = parts.keys.sumOf { it.max }
+        val points = parts.values.sum()
+        val total = if (possible == MAX) points else (points * MAX.toDouble() / possible.coerceAtLeast(1)).roundToInt()
+        return Score(total.coerceIn(0, MAX), parts)
     }
 
     fun bandOf(total: Int): Band = when {

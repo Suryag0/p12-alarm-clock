@@ -32,8 +32,13 @@ object SleepLimits {
     fun epochsPerHour(): Int = (60 * 60_000L / EPOCH_MS).toInt()
 }
 
-/** A stage as the estimator sees it. Order is the order of the stacked bar from the bottom up. */
-enum class SleepStage { DEEP, LIGHT, REM, AWAKE }
+/** A stage of sleep. Order is the order of the stacked bar from the bottom up. */
+enum class SleepStage {
+    DEEP, LIGHT, REM,
+    /** Asleep, stage not recorded. Only in nights read from Health Connect; this app's own estimate never uses it. */
+    ASLEEP,
+    AWAKE,
+}
 
 /** Why a session ended. Stored by name. */
 enum class SessionEnd {
@@ -87,7 +92,10 @@ data class NightSummary(
     val stages: List<SleepStage?>,
     val inBedMs: Long,
     val asleepMs: Long,
-    /** From the start of the session to the first sustained stillness; null when no sleep was found. */
+    /**
+     * From the start of the session to the first sustained stillness; null when no sleep was found, or when the night's
+     * source did not record it ([notRecorded] tells which).
+     */
     val latencyMs: Long?,
     /** Time awake between falling asleep and the last sleep epoch. */
     val awakeAfterOnsetMs: Long,
@@ -96,8 +104,19 @@ data class NightSummary(
     val remMs: Long,
     val awakeMs: Long,
     val short: Boolean,
+    /**
+     * What the night's source has no data for, so that it is left out of the score and the averages instead of counting
+     * as zero. Always empty for this app's own nights.
+     */
+    val notRecorded: Set<SleepScore.Part> = emptySet(),
 ) {
     val hasEstimate: Boolean get() = verdict == NightVerdict.OK
+
+    /** Whether the night has an estimate in which there was any sleep. */
+    val sleepFound: Boolean get() = hasEstimate && (latencyMs != null || (SleepScore.Part.LATENCY in notRecorded && asleepMs > 0))
+
+    /** Time asleep without a known stage; always 0 for this app's own nights. */
+    val unstagedMs: Long get() = (asleepMs - deepMs - lightMs - remMs).coerceAtLeast(0)
 
     companion object {
         fun none(verdict: NightVerdict, inBedMs: Long, short: Boolean) =

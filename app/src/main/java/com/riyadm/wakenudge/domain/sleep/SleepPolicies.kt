@@ -120,9 +120,16 @@ data class Night(
     val startedAt: Long,
     val endedAt: Long,
     val summary: NightSummary,
+    /** This app listened for snoring that night. */
     val usedMicrophone: Boolean,
+    /** Set when the times and stages come from Health Connect, not from this phone's own tracking. */
+    val health: HealthOrigin? = null,
 ) {
     val short: Boolean get() = summary.short
+
+    /** Where the sleeper was at the start and the end: the zone the other app recorded, else [phone], the phone's own. */
+    fun startZone(phone: ZoneId): ZoneId = health?.startOffset ?: phone
+    fun endZone(phone: ZoneId): ZoneId = health?.endOffset ?: phone
 }
 
 /** The week picker and the week's numbers. Nights belong to the day they ended on: the morning you woke up. */
@@ -131,7 +138,7 @@ object SleepWeeks {
 
     fun days(weekStart: LocalDate): List<LocalDate> = (0L until 7L).map { weekStart.plusDays(it) }
 
-    fun nightDate(night: Night, zone: ZoneId): LocalDate = Instant.ofEpochMilli(night.endedAt).atZone(zone).toLocalDate()
+    fun nightDate(night: Night, zone: ZoneId): LocalDate = Instant.ofEpochMilli(night.endedAt).atZone(night.endZone(zone)).toLocalDate()
 
     /** Going forward stops at the week that holds today. */
     fun canGoForward(shownWeekStart: LocalDate, today: LocalDate, firstDay: DayOfWeek): Boolean = shownWeekStart < weekStart(today, firstDay)
@@ -156,11 +163,13 @@ object SleepWeeks {
         val counted = main.filter { it.summary.hasEstimate && !it.short }
         if (counted.isEmpty()) return Averages(0, null, null, null)
         val latencies = counted.mapNotNull { it.summary.latencyMs }
+        // A night whose source did not record the awake time says nothing about it.
+        val awake = counted.filter { SleepScore.Part.AWAKE !in it.summary.notRecorded }.map { it.summary.awakeAfterOnsetMs }
         return Averages(
             nights = counted.size,
             asleepMs = counted.sumOf { it.summary.asleepMs } / counted.size,
             latencyMs = if (latencies.isEmpty()) null else latencies.sum() / latencies.size,
-            awakeAfterOnsetMs = counted.sumOf { it.summary.awakeAfterOnsetMs } / counted.size,
+            awakeAfterOnsetMs = if (awake.isEmpty()) null else awake.sum() / awake.size,
         )
     }
 }

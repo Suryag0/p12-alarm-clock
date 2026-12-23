@@ -166,7 +166,7 @@ class WorldClockLogicTest {
     @Test fun `between two changes the words never change`() {
         val zones = listOf(newYork, kathmandu, ZoneId.of("Australia/Lord_Howe"), ZoneId.of("Pacific/Kiritimati"))
         var moment = at(berlin, 10, 20, 7)
-        repeat(60) {
+        repeat(80) {
             val next = SurfaceRollover.nextRollover(moment, zones)
             assertTrue(next.isAfter(moment))
             // The rollover lands two seconds after the change.
@@ -174,7 +174,7 @@ class WorldClockLogicTest {
             if (last.isAfter(moment)) for (zone in zones) assertEquals("$zone $moment..$last", face(zone, moment), face(zone, last))
             moment = next
         }
-        assertTrue("sixty steps cover both clock changes", moment.isAfter(at(berlin, 11, 2, 0)))
+        assertTrue("the steps cover both clock changes", moment.isAfter(at(berlin, 11, 2, 0)))
     }
 
     // ---- formats ------------------------------------------------------------------------------------------------------

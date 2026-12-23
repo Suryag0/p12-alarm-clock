@@ -91,6 +91,8 @@ enum class BedtimeTagOutcome {
     ALREADY_TRACKING,
     /** The next ring is minutes away and the phone was only put back down. */
     ALARM_SNOOZED,
+    /** A night or an alarm ended minutes ago: the phone still lies on the tag, or was put back on it. */
+    JUST_UP,
     /** Ask for what the Start button would ask for, then start. */
     ASK_THEN_START,
     START,
@@ -98,13 +100,31 @@ enum class BedtimeTagOutcome {
 
 object BedtimeTagPolicy {
     /** The alarm comes first, whatever the tag says; then the token, before anything about this phone is given away. */
-    fun decide(alarmOn: Boolean, tokenMatches: Boolean, tracking: Boolean, snoozed: Boolean, permissionMissing: Boolean): BedtimeTagOutcome = when {
+    fun decide(
+        alarmOn: Boolean, tokenMatches: Boolean, tracking: Boolean, snoozed: Boolean, justUp: Boolean, permissionMissing: Boolean,
+    ): BedtimeTagOutcome = when {
         alarmOn -> BedtimeTagOutcome.LEAVE_THE_ALARM
         !tokenMatches -> BedtimeTagOutcome.NOT_SET_UP
         tracking -> BedtimeTagOutcome.ALREADY_TRACKING
         snoozed -> BedtimeTagOutcome.ALARM_SNOOZED
+        justUp -> BedtimeTagOutcome.JUST_UP
         permissionMissing -> BedtimeTagOutcome.ASK_THEN_START
         else -> BedtimeTagOutcome.START
+    }
+
+    /** How long after getting up a touch is taken for the phone lying on the tag and not for going to bed. */
+    const val JUST_UP_MS = 15 * 60_000L
+
+    /**
+     * Whether the user got up only just now. Android reads a tag again when a phone that lies on it is unlocked, so in the
+     * morning the touch that ended up here may be nobody's wish. [lastNight] is the last tracked night, from its start to
+     * its end; one too short to be a night (somebody trying out the tag) does not count. [alarmEndedAt] is when the
+     * user last ended an alarm. The Start button is not held back by any of this.
+     */
+    fun justUp(now: Long, lastNight: LongRange?, alarmEndedAt: Long?): Boolean {
+        fun recent(at: Long) = now - at in 0 until JUST_UP_MS
+        val nightEnd = lastNight?.takeIf { it.last - it.first >= SleepLimits.SHORT_SESSION_MS }?.last
+        return listOfNotNull(nightEnd, alarmEndedAt).any(::recent)
     }
 }
 

@@ -76,6 +76,7 @@ fun BedtimeTagTouches(viewModel: BedtimeTagViewModel, permissionMissing: () -> B
                     BedtimeTagOutcome.NOT_SET_UP -> message(R.string.bedtimetag_not_set_up)
                     BedtimeTagOutcome.ALREADY_TRACKING -> message(R.string.bedtimetag_already_tracking)
                     BedtimeTagOutcome.ALARM_SNOOZED -> message(R.string.bedtimetag_snoozed)
+                    BedtimeTagOutcome.JUST_UP -> message(R.string.bedtimetag_just_up)
                     BedtimeTagOutcome.ASK_THEN_START, BedtimeTagOutcome.START -> start()
                 }
             }

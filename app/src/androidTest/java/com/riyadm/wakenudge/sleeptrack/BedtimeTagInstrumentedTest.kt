@@ -15,6 +15,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.riyadm.wakenudge.MainActivity
 import com.riyadm.wakenudge.data.sleep.SleepRepository
 import com.riyadm.wakenudge.domain.model.Alarm
+import com.riyadm.wakenudge.domain.model.AlarmEvent
+import com.riyadm.wakenudge.domain.model.AlarmOutcome
+import com.riyadm.wakenudge.domain.repository.HistoryRepository
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
 import com.riyadm.wakenudge.domain.sleep.BedtimeTagFormat
 import com.riyadm.wakenudge.domain.sleep.BedtimeToken
@@ -62,12 +65,14 @@ class BedtimeTagInstrumentedTest {
     @Inject lateinit var tracker: SleepTracker
     @Inject lateinit var settings: SettingsRepository
     @Inject lateinit var nights: SleepRepository
+    @Inject lateinit var history: HistoryRepository
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
     private val format = BedtimeTagFormat(context.packageName)
     private val token = BedtimeToken.random()
     private var before: BedtimeToken? = null
+    private var pastAlarms: List<AlarmEvent>? = null
     private val monitors = mutableListOf<Instrumentation.ActivityMonitor>()
 
     @Before fun setUp() {
@@ -80,6 +85,7 @@ class BedtimeTagInstrumentedTest {
         rings.set(null)
         monitors.forEach(instrumentation::removeMonitor)
         before?.let(store::save) ?: store.turnOff()
+        pastAlarms?.let { runBlocking { history.replaceAll(it) } }
     }
 
     private fun intent(message: NdefMessage?) = Intent(NfcAdapter.ACTION_NDEF_DISCOVERED).setClass(context, BedtimeTagActivity::class.java)
@@ -170,8 +176,7 @@ class BedtimeTagInstrumentedTest {
         }
     }
 
-    /** The whole way: a touch starts the night, and a second one leaves it running. */
-    @Test fun aTouchStartsTrackingAndAnotherOneNeverStopsIt() {
+    private fun readyToTrack() {
         assumeTrue("this device can feel movement", MovementSensor.available(context))
         val grants = buildList {
             add(Manifest.permission.RECORD_AUDIO)
@@ -179,7 +184,36 @@ class BedtimeTagInstrumentedTest {
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }
         grants.forEach { instrumentation.uiAutomation.grantRuntimePermission(context.packageName, it) }
-        runBlocking { settings.update { it.copy(onboardingDone = true) } }
+        runBlocking {
+            settings.update { it.copy(onboardingDone = true) }
+            // An alarm another test has just dismissed would hold the tag back. Put back in tearDown.
+            pastAlarms = history.recent(10_000)
+            history.clear()
+        }
+    }
+
+    /** The phone lies on the tag, and is unlocked right after its alarm was dismissed. */
+    @Test fun aTouchRightAfterAnAlarmStartsNothing() {
+        readyToTrack()
+        val now = System.currentTimeMillis()
+        runBlocking {
+            history.start(AlarmEvent(alarmId = 1, label = "", scheduledAt = now - 120_000, firedAt = now - 120_000, endedAt = now - 60_000, outcome = AlarmOutcome.DISMISSED))
+        }
+        val main = watchMain(block = false)
+        try {
+            context.startActivity(intent(tag(token)))
+            await("the touch to be answered", 20_000) { main.hits >= 1 && inbox.pending.value == null }
+            Thread.sleep(2_000)
+            assertFalse("tracking started right after the alarm", tracker.isActive)
+        } finally {
+            if (tracker.isActive) SleepTrackService.stop(context)
+            main.lastActivity?.let { a -> instrumentation.runOnMainSync { a.finish() } }
+        }
+    }
+
+    /** The whole way: a touch starts the night, and a second one leaves it running. */
+    @Test fun aTouchStartsTrackingAndAnotherOneNeverStopsIt() {
+        readyToTrack()
         val startedAfter = System.currentTimeMillis()
         val main = watchMain(block = false)
         try {

@@ -17,6 +17,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -128,6 +129,9 @@ class SleepRepository @Inject constructor(
 
     fun observeLastNight(): Flow<Night?> =
         dao.observeLastFinished().distinctUntilChanged().mapLatest { it?.let { s -> toNight(s) } }.flowOn(Dispatchers.Default)
+
+    /** When the last finished night started and ended, without working out its stages. */
+    suspend fun lastNightSpan(): LongRange? = dao.observeLastFinished().first()?.let { s -> s.endedAt?.let { s.startedAt..it } }
 
     fun observeHasAny(): Flow<Boolean> = dao.observeCount().map { it > 0 }.distinctUntilChanged()
 

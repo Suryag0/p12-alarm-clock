@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bedtime tag: an NFC tag by the bed that starts sleep tracking. -->
+<resources>
+    <string name="bedtimetag_title">Bedtime tag</string>
+    <string name="bedtimetag_off_body">Stick an NFC tag by your bed. Touch it with your unlocked phone and tracking starts.</string>
+    <string name="bedtimetag_on_body">On. Touch your tag with your unlocked phone and tracking starts.</string>
+    <string name="bedtimetag_nfc_off_body">NFC is off, so touching your tag does nothing. Turn NFC on to use it.</string>
+    <string name="bedtimetag_set_up">Set up a tag</string>
+    <string name="bedtimetag_set_up_another">Set up another tag</string>
+    <string name="bedtimetag_turn_off">Turn off</string>
+    <string name="bedtimetag_turn_off_title">Turn off the bedtime tag?</string>
+    <string name="bedtimetag_turn_off_body">The tags you set up stop working. To use one again, set it up again.</string>
+
+    <!-- What a touch leads to -->
+    <string name="bedtimetag_not_set_up">This tag isn\'t set up on this phone, so tracking didn\'t start.</string>
+    <string name="bedtimetag_already_tracking">Your sleep is already being tracked.</string>
+    <string name="bedtimetag_snoozed">An alarm is snoozed, so tracking didn\'t start.</string>
+
+    <!-- The set-up sheet -->
+    <string name="bedtimetag_sheet_body">Any blank NFC sticker or card works. Its content is replaced only if you say so, and the tag is never locked.</string>
+    <string name="bedtimetag_sheet_limits">Android reads tags only while the screen is on and the phone is unlocked.</string>
+    <string name="bedtimetag_waiting">Hold the back of your phone against the tag.</string>
+    <string name="bedtimetag_working">Tag found. Keep the phone still…</string>
+    <string name="bedtimetag_ready">Your tag is ready. Put it by your bed and touch it when you go to sleep.</string>
+    <string name="bedtimetag_touch_again">Almost done. Lift the phone, then touch the tag again to check it.</string>
+    <string name="bedtimetag_other_content">There is already something on this tag. Replace it?</string>
+    <string name="bedtimetag_other_phone">This is already a bedtime tag, from another phone or from before you turned it off. Replace it? A phone that uses it now will stop recognising it.</string>
+    <string name="bedtimetag_read_only">This tag is locked, so nothing can be written on it. Try another one.</string>
+    <string name="bedtimetag_too_small">This tag is too small. Try another one.</string>
+    <string name="bedtimetag_unsupported">This kind of tag can\'t be used. Try a plain NFC sticker.</string>
+    <string name="bedtimetag_lost">The phone moved away too early. Touch the tag again and hold still.</string>
+    <string name="bedtimetag_failed">Writing didn\'t work. Touch the tag again, or try another one.</string>
+    <string name="bedtimetag_replace">Replace</string>
+    <string name="bedtimetag_done">Done</string>
+    <string name="bedtimetag_close">Close</string>
+    <string name="bedtimetag_nfc_off">NFC is off. Turn it on to set up a tag.</string>
+    <string name="bedtimetag_open_nfc">Open NFC settings</string>
+    <string name="bedtimetag_blocked">Android is set not to let tags open WakeNudge. Allow it, or touching your tag does nothing.</string>
+    <string name="bedtimetag_allow">Open settings</string>
+</resources>

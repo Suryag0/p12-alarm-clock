@@ -88,6 +88,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.riyadm.wakenudge.R
 import com.riyadm.wakenudge.core.TimeText
 import com.riyadm.wakenudge.domain.model.TimeFormat
+import com.riyadm.wakenudge.engine.sleeptrack.StartPermissions
 import com.riyadm.wakenudge.engine.sleeptrack.TrackNotice
 import com.riyadm.wakenudge.engine.sleeptrack.TrackStatus
 import com.riyadm.wakenudge.ui.components.ConfirmDialog
@@ -110,7 +111,7 @@ private fun needsActivityPermission(context: Context) =
 
 /** Start a night, watch it while it runs, and see the last one. */
 @Composable
-fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SleepTrackViewModel = hiltViewModel()) {
+fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SleepTrackViewModel = hiltViewModel(), bedtimeTag: BedtimeTagViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val is24 = rememberIs24Hour(settings?.timeFormat ?: TimeFormat.SYSTEM)
@@ -165,15 +166,14 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
         if (!granted) message = res.getString(R.string.sleeptrack_mic_denied)
     }
 
+    fun missingPermissions() = StartPermissions.missing(Build.VERSION.SDK_INT, state.recordSnoring, context::granted)
+
     fun onStart() {
-        val wanted = buildList {
-            if (needsActivityPermission(context)) add(Manifest.permission.ACTIVITY_RECOGNITION)
-            if (state.recordSnoring && !context.granted(Manifest.permission.RECORD_AUDIO)) add(Manifest.permission.RECORD_AUDIO)
-            // Optional: without it the tracking notification (with its microphone notice and I'm up) is hidden.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !context.granted(Manifest.permission.POST_NOTIFICATIONS)) add(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        val wanted = missingPermissions()
         if (wanted.isEmpty()) startTracking() else startPermissions.launch(wanted.toTypedArray())
     }
+
+    BedtimeTagTouches(bedtimeTag, permissionMissing = { missingPermissions().isNotEmpty() }, onStart = ::onStart, say = { message = res.getString(it) })
 
     val running = state.status as? TrackStatus.Running
     if (running != null) {
@@ -251,6 +251,7 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
                                 shape = shape,
                             )
                         }
+                        if (bedtimeTag.available) item { shape -> BedtimeTagRow(bedtimeTag, shape) }
                         if (state.clipCount > 0) {
                             item { shape ->
                                 SettingRow(

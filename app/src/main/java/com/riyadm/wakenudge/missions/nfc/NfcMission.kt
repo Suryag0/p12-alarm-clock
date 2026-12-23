@@ -72,6 +72,17 @@ import com.riyadm.wakenudge.ui.theme.LocalWakeHaptics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/**
+ * Done with [tag]: Android leaves it alone until it has been away from the phone for a moment. Without this, a tag still
+ * lying under the phone when reading ends is handed to whatever app is written on it; a mission tag that is the bedtime
+ * tag too would start tracking right after the alarm it just ended.
+ */
+internal fun letGoOf(adapter: NfcAdapter?, tag: Tag) {
+    runCatching { adapter?.ignore(tag, LET_GO_MS, null, null) }
+}
+
+private const val LET_GO_MS = 500
+
 private const val READER_FLAGS = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or
     NfcAdapter.FLAG_READER_NFC_V or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
 
@@ -81,7 +92,7 @@ private const val READER_FLAGS = NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG
  * the composition. [onTag] runs on the main thread.
  */
 @Composable
-private fun NfcReaderEffect(adapter: NfcAdapter?, enabled: Boolean, onTag: (Tag) -> Unit) {
+internal fun NfcReaderEffect(adapter: NfcAdapter?, enabled: Boolean, onTag: (Tag) -> Unit) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -118,7 +129,7 @@ private fun NfcReaderEffect(adapter: NfcAdapter?, enabled: Boolean, onTag: (Tag)
 
 /** Whether NFC is currently switched on, updated live when the user toggles it in system settings. */
 @Composable
-private fun rememberNfcEnabled(adapter: NfcAdapter?): Boolean {
+internal fun rememberNfcEnabled(adapter: NfcAdapter?): Boolean {
     val context = LocalContext.current
     val resumeCount = rememberResumeCount()
     var enabled by remember { mutableStateOf(isNfcOn(adapter)) }
@@ -138,7 +149,7 @@ private fun rememberNfcEnabled(adapter: NfcAdapter?): Boolean {
 /** `isEnabled` talks to the NFC system service, which can be dead on a few phones; treat that as off. */
 private fun isNfcOn(adapter: NfcAdapter?): Boolean = runCatching { adapter?.isEnabled == true }.getOrDefault(false)
 
-private fun openNfcSettings(context: Context) {
+internal fun openNfcSettings(context: Context) {
     val intent = Intent(Settings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (runCatching { context.startActivity(intent) }.isFailure) {
         runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -237,7 +248,9 @@ internal fun NfcMission(config: MissionConfig, onInteraction: () -> Unit, onComp
         }
     }
 
-    NfcReaderEffect(adapter, enabled = nfcEnabled && !finished) { tag ->
+    // Also on once finished, until the screen goes: a touch in between must not reach Android's own handling of the tag.
+    NfcReaderEffect(adapter, enabled = nfcEnabled) { tag ->
+        if (finished) return@NfcReaderEffect letGoOf(adapter, tag)
         val now = SystemClock.elapsedRealtime()
         if (now - lastResultAt < COOLDOWN_MS) return@NfcReaderEffect
         lastResultAt = now
@@ -246,7 +259,10 @@ internal fun NfcMission(config: MissionConfig, onInteraction: () -> Unit, onComp
             wrong = false
             haptics.confirm()
             tapped++
-            if (tapped >= total) finished = true
+            if (tapped >= total) {
+                finished = true
+                letGoOf(adapter, tag)
+            }
         } else {
             wrong = true
             haptics.reject()
@@ -299,7 +315,10 @@ internal fun NfcSetup(config: MissionConfig, onSaved: (MissionConfig) -> Unit, o
     var tagId by rememberSaveable { mutableStateOf<String?>(null) }
     var randomUid by rememberSaveable { mutableStateOf(false) }
 
-    NfcReaderEffect(adapter, enabled = nfcEnabled && tagId == null) { tag ->
+    // Stays on while the found tag is shown, or touching it again would open whatever is written on it.
+    NfcReaderEffect(adapter, enabled = nfcEnabled) { tag ->
+        letGoOf(adapter, tag)
+        if (tagId != null) return@NfcReaderEffect
         val id = tag.id
         randomUid = NfcTagIds.isRandomUid(id)
         if (randomUid) haptics.reject() else haptics.confirm()

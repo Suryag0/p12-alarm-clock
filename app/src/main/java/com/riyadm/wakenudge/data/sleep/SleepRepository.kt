@@ -43,6 +43,8 @@ data class NightDetail(
     val clips: List<SnoreClip>,
     /** When the microphone stopped because an alarm rang, if it did. */
     val micStoppedAt: Long?,
+    /** This phone's own session behind a night whose times come from Health Connect; [epochs] follow its times. */
+    val tracked: Night? = null,
 )
 
 /** Clip files: the app's private no-backup folder, and a cache folder for the one being shared. */

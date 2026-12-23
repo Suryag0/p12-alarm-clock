@@ -7,7 +7,8 @@ whether a newer release exists (on by default, switch it off in About, under Upd
 your alarms and only opens the release page in your browser. No in-app installing, so no `REQUEST_INSTALL_PACKAGES`.
 
 The `verifyOfflineManifest*` Gradle tasks (part of `check` and CI) fail the build if the **merged** manifest declares any
-other network permission (`ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`), and `ReleaseReadinessTest` checks the source
+other network permission (`ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`) or any `android.permission.health.*` permission
+but `READ_SLEEP`, and `ReleaseReadinessTest` checks the source
 manifest (`app/src/main/AndroidManifest.xml`) too.
 
 ## Always granted at install (normal permissions)
@@ -42,6 +43,7 @@ manifest (`app/src/main/AndroidManifest.xml`) too.
 | `ACTIVITY_RECOGNITION` | Steps mission (hardware step counter); a "Still awake?" check that asks for proof reads the counter's total when it starts and when it is due, to pass on its own after 30 steps. Sleep tracking on Android 14+: Android requires it before a `health` foreground service may start. There it is only used to feel movement in bed, on the phone | First time you set up or run the steps mission. Declining is fine: the steps mission can count with the motion sensor instead, and the check is then answered with a round of Focus Tap. For sleep tracking, when Start is tapped on Android 14+; declined, a dialog explains why and opens App info, and tracking does not start |
 | `RECORD_AUDIO` | Sleep tracking's optional "Record snoring" (off by default): the room's sound level and snore detection on the phone, and at most 3 clips of 10 s or less a night, deleted after 7 days. Used only while tracking runs, stopped the moment any ring starts, and not used again that night. Also the sound picker's "Record my own…" (`MicTake`): a take of at most 30 s, only while the recorder is on screen and after a tap on Record, never while anything rings or sleep tracking runs, stopped the moment a ring starts or the app leaves the foreground; no service, no foreground-service type | When Record snoring is switched on, or on the first tap of Record in the sound recorder; declined, the switch stays off with a message (or the recorder says so and offers App settings). Never otherwise |
 | `READ_CALENDAR` | Optional: treat all-day events in calendars you pick (for example public holidays) as exception days. Only event start and end are read, never titles or descriptions | When you switch on calendar exceptions in Settings |
+| `android.permission.health.READ_SLEEP` | Optional: "Use sleep from Health Connect" (off by default) shows the nights a watch or another app recorded, next to the phone's own. Read-only, sleep only, only while a sleep screen is open, kept in memory only. No write, background, history or other health permission | When you turn the switch on (Report, Sleep or Track my sleep), through Health Connect's own question. Declined, the switch stays off and the row leads to Health Connect's settings, since Android stops asking after two refusals. Taken back later, the row says so and only this phone's own nights are shown |
 
 If you decline a permission, the feature that needs it explains what is missing, and during an alarm a mission that can no
 longer be completed offers a longer backup mission (a few short tasks) next to the fix, so it can never block you from
@@ -70,7 +72,9 @@ picker, which grants access to the single file you choose. A ring picture is cho
 (`PickVisualMedia`, images only; on phones without it, the document picker), and the sleep export is written to a file
 the user creates with the document picker (`CreateDocument("text/csv")`); neither needs a storage permission.
 
-There are two `<queries>` entries, which only make other apps visible on Android 11+:
+There are three `<queries>` entries, which only make other apps visible on Android 11+:
+- Health Connect itself (`com.google.android.apps.healthdata`), an app of its own before Android 14, to see whether it is
+  there. The names of the apps a night came from are shown only when the home-screen entry below already makes them visible;
 - the text-to-speech service (`android.intent.action.TTS_SERVICE`), to find the speech engine for spoken announcements;
 - apps on the home screen (`android.intent.action.MAIN` with `android.intent.category.LAUNCHER`), for "Open an app when
   I dismiss it": to list the apps to choose from, show the chosen one's name and icon, and open it. Only apps with a
@@ -113,6 +117,8 @@ list changes, so a new exported component forces a conscious review.
 | `NextAlarmTileService` | Quick Settings tile | Protected by `android.permission.BIND_QUICK_SETTINGS_TILE`, which only the system holds |
 | `ui.sleeptrack.BedtimeTagActivity` | Android's NFC service opens it when a bedtime tag (an NDEF record of type `<application id>:sleep`) is touched | Any app can send the same intent, so it trusts nothing in it: it compares the record's 128-bit random token with this phone's and hands over a yes or no in memory, never in an intent. Without the right token all it does is open Track my sleep with a message. It shows nothing itself, does nothing while an alarm is on, and can never stop a night. The token is not logged and is in no backup. Whoever can hold the tag against a phone can read and copy it, like a key |
 | `engine.protection.WakeNudgeAdminReceiver` | Device admin, which the system binds | Protected by `android.permission.BIND_DEVICE_ADMIN`, which only the system holds. It declares no policies and its only code returns the warning shown when it is switched off |
+| `ui.sleeptrack.HealthRationaleActivity` (`androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE`) | Health Connect opens it to show why the app reads sleep, and does not ask for the permission without it | Shows fixed text and a Close button. It reads nothing from the intent and no health data |
+| `HealthPermissionUsageAlias` (`VIEW_PERMISSION_USAGE`, Android 14+) | The same page, opened by Android itself | Protected by `android.permission.START_VIEW_PERMISSION_USAGE`, which only the system holds |
 
 Everything else of the app's own (`RingActivity`, `SafeRingActivity`, `WakeCheckActivity`, `WorldClockConfigActivity`, `RingService`, `AlarmReceiver`,
 `ActionReceiver`, and for the features apart from the alarm `SleepTrackService`, `SleepCleanupReceiver`,
@@ -123,8 +129,10 @@ from a cache copy, with read access granted to the chosen app only. The app defi
 (AndroidX adds one signature-level permission for non-exported dynamic receivers). Its two runtime receivers, one following the NFC adapter switching on and off during the NFC mission and on Track my sleep, and one
 following the screen going off while an alarm rings, are registered with `RECEIVER_NOT_EXPORTED`.
 
-Libraries add four more exported components, each protected by a permission that only the system can hold, which is the
-documented pattern: Glance's `GlanceRemoteViewsService` (`BIND_REMOTEVIEWS`), WorkManager's `SystemJobService`
+Libraries add five more exported components. The Health Connect client's `HealthDataSdkService` has no permission; its code
+checks the caller and refuses every app but Health Connect itself (`com.google.android.apps.healthdata`), which uses it before
+Android 14 to pass this app its permission token; it hands out no health data. The other four are each protected by a permission
+that only the system can hold, which is the documented pattern: Glance's `GlanceRemoteViewsService` (`BIND_REMOTEVIEWS`), WorkManager's `SystemJobService`
 (`BIND_JOB_SERVICE`), and `DiagnosticsReceiver` and `ProfileInstallReceiver` (`DUMP`). They are visible in the merged
 manifest and are not ours to remove.
 
@@ -135,8 +143,9 @@ manifest and are not ours to remove.
 device-protected storage and a raw copy would show alarms that Android has not been told to ring, would carry the
 "onboarding done" flag without the permissions, and would carry a camera fingerprint that belongs to the old phone.
 The in-app backup file (validated, then re-armed on restore) is the supported way to move to a new phone. It carries
-alarms, settings and habits (`habits.db`), never sleep nights and clips (`sleep.db` and `noBackupFilesDir/sleep_clips/`)
-or the last sleep-sounds mix (`sleep_sounds.db`), and never a recorded alarm sound (`files/recorded_sounds/`): an alarm
+alarms, settings and habits (`habits.db`), never sleep nights and clips (`sleep.db` and `noBackupFilesDir/sleep_clips/`),
+the nights read from Health Connect (which are never stored at all) or the last sleep-sounds mix (`sleep_sounds.db`), and
+never a recorded alarm sound (`files/recorded_sounds/`): an alarm
 carries only the recording's URI, which works only on the phone that made it; elsewhere the ring falls back to the
 built-in tone. Ring pictures (`files/ring_backgrounds/`) are not in it either: an
 alarm carries only the picture's file name and the package name of the app it opens, each dropped on restore when it is

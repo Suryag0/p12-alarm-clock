@@ -50,6 +50,7 @@ import com.riyadm.wakenudge.core.TimeText
 import com.riyadm.wakenudge.data.sleep.SnoreClip
 import com.riyadm.wakenudge.domain.sleep.Night
 import com.riyadm.wakenudge.domain.sleep.NightVerdict
+import com.riyadm.wakenudge.domain.sleep.SleepScore
 import com.riyadm.wakenudge.domain.sleep.score
 import com.riyadm.wakenudge.ui.components.ConfirmDialog
 import com.riyadm.wakenudge.ui.util.currentLocale
@@ -57,13 +58,14 @@ import com.riyadm.wakenudge.ui.util.rememberIs24Hour
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.TextStyle
+import kotlinx.coroutines.flow.first
 
 /** "Tue 24 · 23:10 – 07:02" */
 @Composable
 fun nightTitle(night: Night, zone: ZoneId, is24: Boolean): String {
-    val end = Instant.ofEpochMilli(night.endedAt).atZone(zone)
+    val end = Instant.ofEpochMilli(night.endedAt).atZone(night.endZone(zone))
     val day = end.dayOfWeek.getDisplayName(TextStyle.SHORT, currentLocale()) + " " + end.dayOfMonth
-    return day + " · " + stringResource(R.string.sleeptrack_night_range, timeOf(night.startedAt, zone, is24), timeOf(night.endedAt, zone, is24))
+    return day + " · " + stringResource(R.string.sleeptrack_night_range, timeOf(night.startedAt, night.startZone(zone), is24), timeOf(night.endedAt, night.endZone(zone), is24))
 }
 
 /** The numbers of one night, or why there are none. */
@@ -76,7 +78,7 @@ fun NightNumbers(night: Night, modifier: Modifier = Modifier) {
             stringResource(R.string.sleeptrack_asleep) to (if (s.hasEstimate) TimeText.duration(s.asleepMs) else none),
             stringResource(R.string.sleeptrack_in_bed) to TimeText.duration(s.inBedMs),
             stringResource(R.string.sleeptrack_latency) to (s.latencyMs?.let { TimeText.duration(it) } ?: none),
-            stringResource(R.string.sleeptrack_awake_after) to (if (s.hasEstimate && s.latencyMs != null) TimeText.duration(s.awakeAfterOnsetMs) else none),
+            stringResource(R.string.sleeptrack_awake_after) to (if (s.sleepFound && SleepScore.Part.AWAKE !in s.notRecorded) TimeText.duration(s.awakeAfterOnsetMs) else none),
         )
         tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -92,7 +94,9 @@ fun NightNumbers(night: Night, modifier: Modifier = Modifier) {
 fun verdictText(night: Night): String? = when {
     night.summary.verdict == NightVerdict.TOO_LITTLE_DATA -> stringResource(R.string.sleeptrack_too_little_data)
     night.summary.verdict == NightVerdict.NO_MOVEMENT -> stringResource(R.string.sleeptrack_no_movement)
-    night.summary.latencyMs == null -> stringResource(R.string.sleeptrack_no_sleep_found)
+    night.health != null && !night.summary.sleepFound -> stringResource(R.string.sleephealth_no_sleep)
+    night.health != null && night.summary.stages.isEmpty() -> stringResource(R.string.sleephealth_no_stages)
+    !night.summary.sleepFound -> stringResource(R.string.sleeptrack_no_sleep_found)
     else -> null
 }
 
@@ -170,7 +174,11 @@ fun rememberClipSharer(actions: ClipActions): (SnoreClip) -> Unit {
 /** A single night, full screen: numbers, the stage timeline, the sound level and the clips. */
 @Composable
 fun NightDetailDialog(sessionId: Long, onDismiss: () -> Unit, viewModel: NightDetailViewModel = hiltViewModel(key = "night-detail")) {
-    LaunchedEffect(sessionId) { viewModel.open(sessionId) }
+    LaunchedEffect(sessionId) {
+        viewModel.open(sessionId)
+        viewModel.gone.first { it }
+        onDismiss()
+    }
     val detail by viewModel.night.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val playing by viewModel.clips.playing.collectAsStateWithLifecycle()
@@ -189,7 +197,7 @@ fun NightDetailDialog(sessionId: Long, onDismiss: () -> Unit, viewModel: NightDe
                     title = { Text(detail?.let { nightTitle(it.night, zone, is24) } ?: "", maxLines = 1) },
                     navigationIcon = { IconButton(onClick = { viewModel.clips.stop(); onDismiss() }) { Icon(Icons.Outlined.Close, stringResource(R.string.sleeptrack_close)) } },
                     actions = {
-                        if (detail != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, stringResource(R.string.sleeptrack_delete_night)) }
+                        if (detail?.night?.let { it.health == null || it.health.ownSessionIds.isNotEmpty() } == true) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, stringResource(R.string.sleeptrack_delete_night)) }
                     },
                 )
             },
@@ -200,19 +208,20 @@ fun NightDetailDialog(sessionId: Long, onDismiss: () -> Unit, viewModel: NightDe
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                d.night.health?.let { origin -> item { NightOriginLine(origin, d.night.usedMicrophone) } }
                 item {
                     val score = d.night.score
                     SectionCard(stringResource(R.string.sleepscore_title)) {
                         SleepScoreGauge(score?.total, stringResource(R.string.sleepscore_this_night), Modifier.align(Alignment.CenterHorizontally))
-                        if (score != null) SleepScoreBreakdown(score)
-                        else Text(stringResource(R.string.sleepscore_not_scored), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (score != null) SleepScoreBreakdown(score, otherApp = d.night.health != null)
+                        else Text(stringResource(if (d.night.health == null) R.string.sleepscore_not_scored else R.string.sleephealth_not_scored), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 item { NightNumbers(d.night) }
-                if (d.night.summary.hasEstimate && d.night.summary.latencyMs != null) {
+                if (d.night.summary.sleepFound && d.night.summary.stages.isNotEmpty()) {
                     item {
                         SectionCard(stringResource(R.string.sleeptrack_timeline)) {
-                            StageTimeline(d.night.summary, d.night.startedAt, d.night.endedAt, zone, is24)
+                            StageTimeline(d.night.summary, d.night.startedAt, d.night.endedAt, d.night.startZone(zone), is24, endZone = d.night.endZone(zone))
                             StageLegend(summary = d.night.summary)
                         }
                     }
@@ -220,7 +229,11 @@ fun NightDetailDialog(sessionId: Long, onDismiss: () -> Unit, viewModel: NightDe
                 if (d.epochs.any { it.soundDb != null }) {
                     item {
                         SectionCard(stringResource(R.string.sleeptrack_sound_title)) {
-                            SoundLevelGraph(d.epochs, epochCount(d.night))
+                            SoundLevelGraph(d.epochs, epochCount(d.tracked ?: d.night))
+                            // The sounds follow this phone's own tracking, which seldom began at the same minute.
+                            d.tracked?.let {
+                                Text(stringResource(R.string.sleephealth_sound_times, timeOf(it.startedAt, zone, is24), timeOf(it.endedAt, zone, is24)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             d.micStoppedAt?.let {
                                 Text(stringResource(R.string.sleeptrack_mic_stopped_at, timeOf(it, zone, is24)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -244,14 +257,14 @@ fun NightDetailDialog(sessionId: Long, onDismiss: () -> Unit, viewModel: NightDe
                     }
                 }
                 item {
-                    Text(stringResource(R.string.sleeptrack_how_short), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                    Text(stringResource(if (d.night.health == null) R.string.sleeptrack_how_short else R.string.sleephealth_how_short), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
                 }
             }
         }
         if (confirmDelete) {
             ConfirmDialog(
                 title = stringResource(R.string.sleeptrack_delete_night_title),
-                text = stringResource(R.string.sleeptrack_delete_night_body),
+                text = stringResource(if (detail?.night?.health == null) R.string.sleeptrack_delete_night_body else R.string.sleephealth_delete_body),
                 confirmLabel = stringResource(R.string.sleeptrack_delete),
                 onConfirm = { viewModel.deleteNight(onDismiss) }, onDismiss = { confirmDelete = false }, destructive = true,
             )

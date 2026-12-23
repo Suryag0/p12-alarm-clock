@@ -25,6 +25,9 @@ import javax.inject.Singleton
  *
  * The alarm's own registration is not touched, so if the early trigger is lost or refused the alarm rings at its time:
  * that time stays the latest it can ring.
+ *
+ * Smart wake uses this phone's own sensing only, also when the reports use sleep from Health Connect: other apps write a
+ * night after it is over, too late to wake anyone, and no other app's data may move an alarm.
  */
 @Singleton
 class SmartWaker @Inject constructor(

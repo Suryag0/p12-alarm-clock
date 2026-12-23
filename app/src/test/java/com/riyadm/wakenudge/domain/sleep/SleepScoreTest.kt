@@ -4,7 +4,10 @@ import com.riyadm.wakenudge.domain.sleep.SleepScore.Band
 import com.riyadm.wakenudge.domain.sleep.SleepScore.Part
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
+import kotlin.random.Random
 
 class SleepScoreTest {
     private val min = 60_000L
@@ -67,6 +70,58 @@ class SleepScoreTest {
         assertNull(SleepScore.of(summary(asleep = 40 * min, short = true)))
         assertNull(SleepScore.of(summary(asleep = 0, latency = null)))
         assertNull(SleepScore.of(summary(asleep = 0, inBed = 0)))
+    }
+
+    /** The score as it was before nights could come from Health Connect, written out once more. */
+    private fun scoreBefore(s: NightSummary): SleepScore.Score? {
+        fun ramp(value: Double, low: Double, high: Double) = ((value - low) / (high - low)).coerceIn(0.0, 1.0)
+        if (!s.hasEstimate || s.short || s.inBedMs <= 0) return null
+        val latency = s.latencyMs ?: return null
+        val hours = s.asleepMs.toDouble() / hour
+        val asleep = if (hours > 9.0) (40 - 4 * (hours - 9.0)).coerceAtLeast(28.0) else 40 * ramp(hours, 4.0, 7.0)
+        val parts = mapOf(
+            Part.ASLEEP to asleep.roundToInt(),
+            Part.LATENCY to (15 * (1 - ramp(latency.toDouble() / min, 20.0, 60.0))).roundToInt(),
+            Part.AWAKE to (20 * (1 - ramp(s.awakeAfterOnsetMs.toDouble() / min, 20.0, 90.0))).roundToInt(),
+            Part.EFFICIENCY to (25 * ramp(s.asleepMs.toDouble() / s.inBedMs, 0.6, 0.9)).roundToInt(),
+        )
+        return SleepScore.Score(parts.values.sum().coerceIn(0, 100), parts)
+    }
+
+    @Test fun `the app's own nights score exactly what they always did`() {
+        val random = Random(7)
+        repeat(20_000) {
+            val inBed = random.nextLong(0, 16 * hour)
+            val s = summary(
+                asleep = random.nextLong(0, inBed + 1), inBed = inBed,
+                latency = if (random.nextInt(10) == 0) null else random.nextLong(0, 2 * hour), awakeAfter = random.nextLong(0, 3 * hour),
+                verdict = if (random.nextInt(10) == 0) NightVerdict.entries.random(random) else NightVerdict.OK, short = inBed < hour,
+            )
+            assertEquals(scoreBefore(s), SleepScore.of(s))
+        }
+        // And from real estimates, the way a tracked night gets there.
+        repeat(40) {
+            val epochs = List(960) { i ->
+                val moves = if (random.nextInt(25) == 0) random.nextInt(1, 4) else 0
+                Epoch(i, 300, if (moves > 0) 0.2f else 0.008f + random.nextFloat() * 0.004f, 0.5f, moves)
+            }
+            val s = SleepStageEstimator.estimate(epochs, 960 * SleepLimits.EPOCH_MS)
+            assertTrue(s.notRecorded.isEmpty())
+            assertEquals(0L, s.unstagedMs)
+            assertEquals(s.latencyMs != null, s.sleepFound)
+            assertEquals(scoreBefore(s), SleepScore.of(s))
+        }
+    }
+
+    @Test fun `parts without data are left out and the rest counts up to 100`() {
+        val s = summary(asleep = 5 * hour + 30 * min, inBed = 7 * hour, latency = null, awakeAfter = 20 * min)
+            .copy(notRecorded = setOf(Part.LATENCY, Part.EFFICIENCY))
+        val score = SleepScore.of(s)!!
+        assertEquals(mapOf(Part.ASLEEP to 20, Part.AWAKE to 20), score.parts)
+        // 40 of the 60 points that could be had.
+        assertEquals(67, score.total)
+        val best = SleepScore.of(summary(asleep = 8 * hour, latency = null).copy(notRecorded = setOf(Part.LATENCY)))!!
+        assertEquals(100, best.total)
     }
 
     @Test fun `bands`() {

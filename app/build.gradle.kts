@@ -73,6 +73,7 @@ tasks.register("printVersion") {
 /**
  * Fails the build if the merged manifest of a variant requests a network permission other than INTERNET. WakeNudge works
  * offline; INTERNET is there only for the optional check for a newer release on GitHub, and nothing else is allowed.
+ * Also fails when the merged manifest asks Health Connect for anything but reading sleep, whoever added it.
  */
 abstract class VerifyOfflineManifestTask : DefaultTask() {
     @get:InputFile
@@ -86,6 +87,8 @@ abstract class VerifyOfflineManifestTask : DefaultTask() {
         val forbidden = setOf("android.permission.ACCESS_NETWORK_STATE", "android.permission.ACCESS_WIFI_STATE")
         val offending = declared.intersect(forbidden)
         check(offending.isEmpty()) { "Network permissions are not allowed in this WakeNudge variant but the merged manifest declares: $offending" }
+        val health = declared.filter { it.startsWith("android.permission.health.") }.toSet()
+        check(health == setOf("android.permission.health.READ_SLEEP")) { "Only android.permission.health.READ_SLEEP is allowed of the health permissions but the merged manifest declares: $health" }
     }
 }
 
@@ -317,6 +320,9 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
+
+    // Read-only sleep from Health Connect. Adds no permission of its own; talks to the phone's Health Connect, never the network.
+    implementation(libs.androidx.health.connect.client)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

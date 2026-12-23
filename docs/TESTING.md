@@ -678,6 +678,46 @@ the table. What was checked of rotating repeats, the recorded alarm sound, sleep
 | Widgets and tile **placed and interacted with** | Registered, not added to a home screen or tile layout (that would change the owner's launcher). Because of that nobody saw that Skip next, Undo skip and the list widget's switches did nothing in release builds until the bug hunt read R8's output. The keep rule and the build check are in; a tap on each button in a release build is still to do (see the list below) |
 | Android 17 **background-audio hardening** | On the Pixel 6 it logs `AudioHardening ... would be ignored/muted ... level: full` at ring start while the volume changes and the sound plays (above). A later platform update could enforce more |
 
+### The world clock widget, the bedtime tag and sleep from Health Connect: still to check on a device
+
+**World clock widget.** Use a release build too: a widget that works in a debug build can stay on its loading spinner in
+a minified one.
+
+1. Place two widgets with different cities. Both show the right time and date and keep ticking with the app stopped.
+2. Go back on "Which clock?". No widget is left behind.
+3. Long-press a widget and choose another city (Android 12 and later).
+4. Resize through tall, short, narrow and "All my clocks", also at font scale 2.0. Nothing is cut off.
+5. Switch the app between 12 and 24 hours. AM/PM shows only with 12 hours.
+6. Delete a chosen clock in the app. The widget keeps its city; "All my clocks" drops it.
+7. Let midnight pass in the city, then here. "Tomorrow" and "Yesterday" change within a few minutes of the phone being
+   used.
+8. Dark mode, wallpaper colours on and off, TalkBack on the tall widget, and a phone on Android 8 to 11.
+
+**Bedtime tag.** Needs a blank NFC sticker or card.
+
+1. Set up a blank tag. Close the sheet with the phone still on it: nothing starts.
+2. Lift the phone and touch the tag: tracking starts. Touch it again: it goes on.
+3. Take away the physical activity and microphone permissions, switch on Record snoring, touch the tag: Android asks,
+   then tracking starts.
+4. Force stop the app, open and close it, then touch the tag (a cold start).
+5. Touch the tag while an alarm rings, and while one is snoozed: the ring screen stays in front and nothing starts.
+6. Dismiss an alarm with the phone lying on the tag, lock it and unlock it: no new night starts, and the screen says why.
+   Start still works. After 15 minutes the tag works again.
+7. One tag for the NFC mission and for bedtime: finish the mission with the phone still on it. No night starts.
+8. Turn the bedtime tag off and touch it: "isn't set up", and nothing starts.
+9. A tag with a web link, a locked tag, a bank card, a tag that needs formatting, and a tag pulled away while writing.
+10. NFC off, and on Android 16 and later tags not allowed to open the app. TalkBack and font scale 2.0.
+
+**Sleep from Health Connect.** Needs another app that writes sleep to Health Connect.
+
+1. Switch it on in the Report tab, allow it, and check a night's times, stages and source name. Repeat in a release build.
+2. Open the privacy link in Android's question: "Why WakeNudge reads sleep" appears.
+3. Refuse twice, tap the switch again, use "Open Health Connect", allow Sleep and come back: the switch turns on.
+4. Take the permission back in Health Connect and return: the other nights go, the phone's own stay, the row says why.
+5. Track a night with the phone and a watch: one night, with the snore clips still there.
+6. The same on Android 9 to 13 with the Health Connect app, and no switch at all without it.
+7. The row and the page at font scale 2.0 and with TalkBack.
+
 ### Fixes from the bug hunt: still to check on a device
 
 None of the fixes has run on a phone. The steps below are the ones the fixes need, the most important first. Useful for

@@ -45,6 +45,7 @@ created by you using the app and is used only to make the app work:
 | The smart wake choice (off, or 10, 20 or 30 minutes) | Sleep tracking's smart wake. Kept with sleep tracking's other setting, never part of a backup |
 | For the QR/barcode mission: the text of the code you chose | To check that you scanned the same code |
 | For the NFC mission: the identifier of the tag you chose | To check that you tapped the same tag |
+| For the bedtime tag: a random number, also written on the tags you set up | To start sleep tracking only for your own tags. It says nothing about you or this phone. Deleted when you turn the bedtime tag off. **Never part of a backup**, so on a new phone you set the tag up again |
 | Habits (name, icon, colour, due days, reminder time, order, creation date) and the days you ticked, in `habits.db` | The habit tracker, its streaks, the Report tab's Habits section and reminders. **Part of the backup file** |
 | Sleep nights, in `sleep.db`: when each night started and ended and why, whether the microphone was on and when it stopped, and for every 30 seconds a few numbers saying how much the phone moved and, with Record snoring on, how loud the room was and how many snores were heard | The night's estimate and the Report tab's Sleep section. The motion readings themselves are never stored. Deleted after a year. **Never part of a backup** |
 | Snore clips (only with Record snoring on): at most three a night, each 10 seconds or less, compressed, with when it was recorded and how loud it was | So you can listen to them. Deleted after 7 days. **Never part of a backup** |
@@ -73,7 +74,7 @@ shake and squats missions, and the step counter's total is also read twice for a
 proof (when it starts and when it is due), to see whether you have walked about; only that number is kept, on the phone,
 until the check ends; **calendar** access is optional and read-only, used only to find which days are all-day
 events (for example public holidays) in the calendars you pick, and the app reads neither event titles nor
-descriptions; **NFC** is used only for the NFC mission; the **light sensor** is read only while the Turn on the light mission is on
+descriptions; **NFC** is used only for the NFC mission and for the bedtime tag that starts sleep tracking, if you set one up; the **light sensor** is read only while the Turn on the light mission is on
 screen, and its readings are not stored. **Activity recognition** is also asked for when you start
 sleep tracking on Android 14 and later, which requires it before an app may keep reading the motion sensor in the
 background for health; it is used only to feel movement in bed, on the phone. The **microphone** is described below. The

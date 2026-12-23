@@ -23,7 +23,7 @@ manifest (`app/src/main/AndroidManifest.xml`) too.
 | `FOREGROUND_SERVICE_HEALTH` | Sleep tracking keeps reading the accelerometer with the screen off, as a `health` foreground service (`SleepTrackService`, Android 14+). Android 14+ lets it start only once `ACTIVITY_RECOGNITION` is granted (see below) |
 | `FOREGROUND_SERVICE_MICROPHONE` | The `microphone` type of the same sleep-tracking service, passed only while "Record snoring" is on and only until an alarm rings |
 | `MODIFY_AUDIO_SETTINGS` | Raise the alarm stream to the configured level while ringing, and put it back afterwards; used by the loudness-enhancer effect of Extra Loud mode |
-| `NFC` | The NFC mission (the feature is optional: `required=false`) |
+| `NFC` | The NFC mission, and the bedtime tag that starts sleep tracking: writing it and being opened by it (the feature is optional: `required=false`) |
 
 ## Special access
 
@@ -97,6 +97,8 @@ Checks on the microphone: `ReleaseReadinessTest` fails if any service other than
 recorder's `MicTake` opens the microphone (constructs an `AudioRecord`), or if anything but the recorder's view model uses
 `MicTake`.
 
+The bedtime tag added **no permission** (`NFC` was there already) and one exported activity (below).
+
 ## Exported components and who can call them
 
 Only these components are exported; each was reviewed for a hostile or spoofed caller. `ReleaseReadinessTest` fails if the
@@ -109,6 +111,7 @@ list changes, so a new exported component forces a conscious review.
 | `SystemEventsReceiver` | Boot, app update, clock and time-zone changes | All actions are system-protected broadcasts except the vendor action `QUICKBOOT_POWERON`, which any app can send. It only triggers an idempotent re-registration of alarms |
 | Four widget receivers | App-widget updates | `APPWIDGET_UPDATE` is a protected broadcast, so only the system can send it |
 | `NextAlarmTileService` | Quick Settings tile | Protected by `android.permission.BIND_QUICK_SETTINGS_TILE`, which only the system holds |
+| `ui.sleeptrack.BedtimeTagActivity` | Android's NFC service opens it when a bedtime tag (an NDEF record of type `<application id>:sleep`) is touched | Any app can send the same intent, so it trusts nothing in it: it compares the record's 128-bit random token with this phone's and hands over a yes or no in memory, never in an intent. Without the right token all it does is open Track my sleep with a message. It shows nothing itself, does nothing while an alarm is on, and can never stop a night. The token is not logged and is in no backup. Whoever can hold the tag against a phone can read and copy it, like a key |
 | `engine.protection.WakeNudgeAdminReceiver` | Device admin, which the system binds | Protected by `android.permission.BIND_DEVICE_ADMIN`, which only the system holds. It declares no policies and its only code returns the warning shown when it is switched off |
 
 Everything else of the app's own (`RingActivity`, `SafeRingActivity`, `WakeCheckActivity`, `WorldClockConfigActivity`, `RingService`, `AlarmReceiver`,
@@ -117,7 +120,7 @@ Everything else of the app's own (`RingActivity`, `SafeRingActivity`, `WakeCheck
 `HabitSystemEventsReceiver`) is not exported. All `PendingIntent`s are created with `FLAG_IMMUTABLE`. The app's one content
 provider, `SleepClipProvider` (a `FileProvider`), is not exported: it shares a single snore clip the user chose to share,
 from a cache copy, with read access granted to the chosen app only. The app defines no custom permission of its own
-(AndroidX adds one signature-level permission for non-exported dynamic receivers). Its two runtime receivers, one following the NFC adapter switching on and off during the NFC mission and one
+(AndroidX adds one signature-level permission for non-exported dynamic receivers). Its two runtime receivers, one following the NFC adapter switching on and off during the NFC mission and on Track my sleep, and one
 following the screen going off while an alarm rings, are registered with `RECEIVER_NOT_EXPORTED`.
 
 Libraries add four more exported components, each protected by a permission that only the system can hold, which is the

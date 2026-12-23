@@ -210,6 +210,8 @@ class ReleaseReadinessTest {
             ".tile.NextAlarmTileService",
             // Device admin with no policies: only the system can bind it (BIND_DEVICE_ADMIN). See docs/PERMISSIONS.md.
             ".engine.protection.WakeNudgeAdminReceiver",
+            // Started by Android's NFC service for a bedtime tag. The token on the tag is what guards it (BedtimeTagTouchTest).
+            ".ui.sleeptrack.BedtimeTagActivity",
         )
         assertEquals("Exported components changed: review hostile-caller safety, then update docs/PERMISSIONS.md and this list", reviewed, exported)
         // The tile service must stay protected by the system-only binding permission.

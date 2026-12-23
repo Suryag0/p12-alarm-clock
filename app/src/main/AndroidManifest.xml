@@ -323,6 +323,28 @@
             android:exported="false"
             android:foregroundServiceType="health|microphone" />
 
+        <!--
+            Bedtime tag: Android opens this when a tag written by "Set up a tag" is touched. Exported because the NFC service
+            starts it, so any app can too: only this phone's token, checked here, may lead to tracking. It shows nothing.
+        -->
+        <activity
+            android:name=".ui.sleeptrack.BedtimeTagActivity"
+            android:directBootAware="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:host="ext"
+                    android:pathPrefix="/${applicationId}:sleep"
+                    android:scheme="vnd.android.nfc" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".engine.sleeptrack.SleepCleanupReceiver"
             android:directBootAware="false"

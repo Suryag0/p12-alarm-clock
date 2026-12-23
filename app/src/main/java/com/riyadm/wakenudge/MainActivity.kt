@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
         const val ACTION_SHOW_TIMERS = "com.riyadm.wakenudge.action.SHOW_TIMERS"
         const val ACTION_SHOW_WORLD_CLOCK = "com.riyadm.wakenudge.action.SHOW_WORLD_CLOCK"
         const val ACTION_SHOW_SLEEP = "com.riyadm.wakenudge.action.SHOW_SLEEP"
+        const val ACTION_SHOW_SLEEP_TRACKING = "com.riyadm.wakenudge.action.SHOW_SLEEP_TRACKING"
         const val ACTION_SHOW_HEALTH = "com.riyadm.wakenudge.action.SHOW_HEALTH"
         const val ACTION_HEALTH_FIX = "com.riyadm.wakenudge.action.HEALTH_FIX"
         const val EXTRA_HEALTH_FIX = "health_fix"

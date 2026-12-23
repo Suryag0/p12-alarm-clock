@@ -16,6 +16,7 @@ import com.riyadm.wakenudge.ui.nav.AlarmEditRoute
 import com.riyadm.wakenudge.ui.nav.AlarmsRoute
 import com.riyadm.wakenudge.ui.nav.HealthRoute
 import com.riyadm.wakenudge.ui.nav.SleepRoute
+import com.riyadm.wakenudge.ui.nav.SleepTrackRoute
 import com.riyadm.wakenudge.ui.nav.TimerRoute
 import com.riyadm.wakenudge.ui.nav.WorldClockRoute
 import com.riyadm.wakenudge.update.UpdateChecker
@@ -105,6 +106,8 @@ class MainViewModel @Inject constructor(
             MainActivity.ACTION_SHOW_TIMERS, AlarmClock.ACTION_SHOW_TIMERS -> _commands.send(TimerRoute)
             MainActivity.ACTION_SHOW_WORLD_CLOCK -> _commands.send(WorldClockRoute)
             MainActivity.ACTION_SHOW_SLEEP -> _commands.send(SleepRoute)
+            // Only opens the screen. Whether a bedtime tag was touched is never read from an intent (BedtimeTagInbox).
+            MainActivity.ACTION_SHOW_SLEEP_TRACKING -> _commands.send(SleepTrackRoute)
             // A fix opens over Alarm Health (MainActivity starts it), so coming back shows the check again.
             MainActivity.ACTION_SHOW_HEALTH, MainActivity.ACTION_HEALTH_FIX -> _commands.send(HealthRoute)
             // A long-press on the Quick Settings tile lands on the alarm list.

@@ -28,9 +28,10 @@ fun List<TagRecord>.toNdefMessage(): NdefMessage =
  * that cannot be unparcelled throws.
  */
 fun Intent?.tagRecords(): List<TagRecord> = runCatching {
-    if (this?.action != NfcAdapter.ACTION_NDEF_DISCOVERED) return emptyList()
-    val messages = IntentCompat.getParcelableArrayExtra(this, NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java).orEmpty()
-    (messages.firstOrNull() as? NdefMessage)?.toTagRecords().orEmpty()
+    val intent = this ?: return emptyList()
+    if (intent.action != NfcAdapter.ACTION_NDEF_DISCOVERED) return emptyList()
+    val messages = IntentCompat.getParcelableArrayExtra(intent, NfcAdapter.EXTRA_NDEF_MESSAGES, NdefMessage::class.java)
+    (messages?.firstOrNull() as? NdefMessage)?.toTagRecords().orEmpty()
 }.getOrDefault(emptyList())
 
 /** A real tag, for [com.riyadm.wakenudge.domain.sleep.BedtimeTagSetup]. Blocking: not for the main thread. Never locks a tag. */

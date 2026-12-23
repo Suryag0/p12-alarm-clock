@@ -7,6 +7,8 @@ Releases are built and published automatically from `main` and numbered `MAJOR.M
 ## A world clock widget, a bedtime tag and sleep from Health Connect
 
 Three things people asked for on GitHub. All of them are optional, work without the internet and leave every alarm alone.
+The tests on the computer pass (1517, 122 of them new), and so do the debug and release builds. **They have not been tried
+on a phone yet**; [docs/TESTING.md](docs/TESTING.md) lists what to check.
 
 ### Added
 - **World clock widget** ([#10](https://github.com/riyadmondol2006/WakeNudge/issues/10)): the time and date in another

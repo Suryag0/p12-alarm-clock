@@ -4,10 +4,10 @@ An alarm clock is judged on the one morning it fails, so testing is split by wha
 
 | Layer | Where it runs | What it proves |
 |---|---|---|
-| **JVM unit tests** (1395, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV; repeat patterns, recorded-sound rules, sleep debt, breathing pacing and the nap alarm; and the fixes from the bug hunt (a ring kept quiet by a call, a ring whose start is on its way, smart wake's early ring, a wrong clock, the ring screen handed from one ring to the next) |
+| **JVM unit tests** (1517, from the result XML) | Your computer | Scheduling maths (including DST), snooze/edit-lock/sleep-planner policies, volume and hearing-safety planning, stats and the weekly wake-up report, every mission's core logic, backup encode/decode/sanitise (habits included), health evaluation, widget/tile text, and the ring state machine, trigger handling, scheduler, system-event handling and crash rescue against storage that fails (full disk, unreadable database, OS that refuses); sleep stage estimation and snore detection, sleep-sound synthesis, habit streaks and reminder planning; smart wake, the light mission, the after-dismiss app and ring-picture rules, automation events and the sleep CSV; repeat patterns, recorded-sound rules, sleep debt, breathing pacing and the nap alarm; and the fixes from the bug hunt (a ring kept quiet by a call, a ring whose start is on its way, smart wake's early ring, a wrong clock, the ring screen handed from one ring to the next); and the world clock widget's words, layout and redraw times, the bedtime tag's token and rules, and nights from Health Connect |
 | **Fuzz tests** (14, part of the JVM tests) | Your computer | 20,000 seeded random alarm/clock/zone combinations never crash the scheduler or yield a time in the past; corrupted and hostile backup files are rejected or sanitised, never half-applied; random commands from stale buttons, keys and forged claims never end a ring whose missions are unfinished |
-| **Instrumented engine tests** (162, with the migration, update-state and widget tests, the 10 sleep and habit storage tests, the 4 smart wake tests, the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests; 6 of them are new with the bug-hunt fixes and **have not run on a device yet**) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
-| **Instrumented UI tests** (101, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, the 4 of `BreatheUiTest`, and the 6 of `RingTakeoverUiTest`, which are new with the bug-hunt fixes and **have not run on a device yet**) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
+| **Instrumented engine tests** (179, with the migration, update-state and widget tests, the 10 sleep and habit storage tests, the 4 smart wake tests, the 3 of `RecordedSoundInstrumentedTest` and the version 6 to 7 and 1 to 7 migration tests; 6 of them are new with the bug-hunt fixes and 17 with the world clock widget and the bedtime tag, and those 23 **have not run on a device yet**) | A real device | The real `AlarmManager`, Room, DataStore and audio stack: registration, firing, snooze, wake-check, timers, collisions, recovery, concurrency; plus the reliability audit: real playback attacked (focus stolen, player paused/killed/erroring, slow or missing sound, playlists, headphones), the real `RingService` without any ring screen, and failing storage, a refusing OS, clock changes and crashes mid-ring |
+| **Instrumented UI tests** (110, 22 of them for the update popup and the About screen, one for sleep sounds, `RingPictureUiTest`, the 4 of `BreatheUiTest`, and the 6 of `RingTakeoverUiTest`, which are new with the bug-hunt fixes, as the 4 of `BedtimeTagUiTest` and the 5 of `HealthConnectUiTest` are with their features; those 15 **have not run on a device yet**) | A real device | Ring screen, mission flow, slide-to-dismiss (incl. RTL), font scales 0.85–2.0, hostile labels, unusable missions getting a backup mission (never Continue), Emergency and the way out by click action at font scale 2.0 |
 
 Run the JVM tests with `./gradlew :app:testDebugUnitTest`. For the instrumented tests see the warning in the README:
 **target exactly one device**.
@@ -439,6 +439,26 @@ second ring landing within one frame of the first ending), the voice being cut o
 with real audio, and the widget buttons in a minified build beyond `verifyReflectiveConstructorsRelease`, which failed
 on the three callbacks before the keep rule.
 
+## The world clock widget, the bedtime tag and sleep from Health Connect
+
+122 new JVM tests, from 1395 to 1517 (0 failures, 0 errors, 0 skipped). The debug and release builds, the offline
+manifest check, the release build's constructor check and lint (no errors) pass.
+
+- **Widget**: `WorldClockLogicTest` (26) covers the difference and the day in words over clock changes and half-hour zones,
+  the next moment a redraw is needed, the formats and what fits in which size; `WorldClockChoicesTest` (8) what each widget
+  remembers, a clock renamed or deleted in the app, and unreadable settings.
+- **Bedtime tag**: `BedtimeTagTest` (21) covers the record on the tag (garbage, other apps' records, a wrong token), every
+  combination of the decision table, the 15 minutes after getting up, and every outcome of writing a tag;
+  `BedtimeTagTouchTest` (10) the way from the exported activity to the screen, and that nothing logs the token, stops a
+  night, locks a tag or puts the token in a backup.
+- **Health Connect**: `HealthNightsTest` (28), `SleepNightsTest` (17), `HealthConnectViewModelTest` (5) and
+  `HealthConnectGuardTest` (4) run against a fake: one app per night, a night both recorded, naps, odd sessions, other time
+  zones, refused and withdrawn permission, slow and failing reads. `SleepScoreTest` compares the score of the phone's own
+  nights with the old formula on 20,000 random nights: unchanged.
+- **Device tests** (26 new, 289 in all, in 35 classes): `WorldClockWidgetInstrumentedTest` (7), `BedtimeTagInstrumentedTest`
+  (9), `BedtimeTagUiTest` (4), `HealthConnectUiTest` (5) and one more in `SurfaceRolloverInstrumentedTest`. They compile;
+  **none has run on a device**. What to do by hand is under "still to check on a device".
+
 ## Verified on a real device
 
 Hardware: **Google Pixel 6, Android 17 (API 37), gesture navigation**, with no screen lock PIN. No other physical device
@@ -635,7 +655,8 @@ These could not be done safely or at all in the development setup. They are the 
 In short, nobody has yet seen on a device: ringing before the first unlock on a phone with a PIN, three-button navigation,
 split screen, Clear all, a 5-press SOS, the lock-screen Emergency dialer during a ring, the restricted-settings steps after
 a browser install, any phone but the one Pixel 6, a TalkBack walkthrough, right-to-left on the new controls, a real
-ring longer than about 13 minutes, any of the fixes from the bug hunt, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
+ring longer than about 13 minutes, any of the fixes from the bug hunt, the world clock widget, the bedtime tag, sleep from
+Health Connect, and the parts of sleep tracking, sleep sounds, habits and the wake-up report listed after
 the table. What was checked of rotating repeats, the recorded alarm sound, sleep debt, Breathe and the nap alarm is under
 "Verified on a real device"; the rest is listed after the table.
 

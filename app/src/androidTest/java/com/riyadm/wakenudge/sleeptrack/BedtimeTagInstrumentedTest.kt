@@ -106,6 +106,8 @@ class BedtimeTagInstrumentedTest {
         val main = watchMain(block = true)
         context.startActivity(intent)
         await("Track my sleep to be opened") { main.hits == 1 }
+        // Android tells only the first monitor that matches.
+        instrumentation.removeMonitor(main)
         return inbox.take()?.tokenMatches
     }
 
@@ -159,7 +161,8 @@ class BedtimeTagInstrumentedTest {
             rings.set(RingSession(alarm = Alarm(id = 1), kind = RingKind.PRIMARY, phase = phase, eventId = 1, scheduledAt = 0, startedAt = 0))
             val watch = Instrumentation.ActivityMonitor(BedtimeTagActivity::class.java.name, null, false).also { instrumentation.addMonitor(it); monitors += it }
             context.startActivity(intent(tag(token)))
-            await("the tag's activity") { watch.hits > 0 }
+            assertNotNull("the tag's activity ran", watch.waitForActivityWithTimeout(10_000))
+            instrumentation.removeMonitor(watch)
             instrumentation.waitForIdleSync()
             Thread.sleep(500)
             assertEquals("$phase", 0, main.hits)

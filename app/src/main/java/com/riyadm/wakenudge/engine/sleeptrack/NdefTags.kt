@@ -47,11 +47,13 @@ class NdefTagPort(tag: Tag) : TagPort {
     override val writable: Boolean get() = ndef?.isWritable == true
     override val capacity: Int get() = ndef?.maxSize ?: 0
 
-    override fun connect() = talking {
-        try {
-            (ndef ?: formatable)?.connect()
-        } catch (e: IOException) {
-            throw TagGoneException(e)
+    override fun connect() {
+        talking {
+            try {
+                (ndef ?: formatable)?.connect()
+            } catch (e: IOException) {
+                throw TagGoneException(e)
+            }
         }
     }
 

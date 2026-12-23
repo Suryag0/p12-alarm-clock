@@ -184,7 +184,7 @@
     <string name="about_no_tracking">No ads, accounts or tracking</string>
     <string name="about_no_tracking_body">There is nothing to sign up for and nothing to pay. Your alarms and history stay on this phone, and the update check sends nothing about you.</string>
     <string name="about_permissions">Permissions only when needed</string>
-    <string name="about_permissions_body">Camera, activity recognition, NFC and calendar are requested only when you use a feature that needs them. WakeNudge also has internet access, used only for the optional update check.</string>
+    <string name="about_permissions_body">Camera, activity recognition, NFC, calendar and sleep from Health Connect are requested only when you use a feature that needs them. WakeNudge also has internet access, used only for the optional update check.</string>
     <string name="about_license">License</string>
     <string name="about_license_name">Apache License 2.0</string>
     <string name="about_license_body">You are free to use, study, change and share this app. The source code is public.</string>

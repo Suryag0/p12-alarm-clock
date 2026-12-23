@@ -128,6 +128,24 @@ class ReleaseReadinessTest {
         assertEquals("unexpected permissions", emptySet<String>(), permissions.toSet().intersect(banned))
         // INTERNET is for the optional update check alone.
         assertTrue(permissions.contains("android.permission.INTERNET"))
+        // "Use sleep from Health Connect" is opt-in and reads sleep, nothing else: no other health data, no writing, no
+        // reading in the background and no history from before the user allowed it.
+        assertEquals(
+            "health permissions", listOf("android.permission.health.READ_SLEEP"),
+            manifest.children("uses-permission").map { it.getAttribute("android:name") }.filter { it.startsWith("android.permission.health.") },
+        )
+        assertEquals("body sensors", emptyList<String>(), permissions.filter { it.contains("BODY_SENSORS") })
+    }
+
+    @Test fun `Health Connect finds the page that says why sleep is read, and only the system opens it the Android 14 way`() {
+        val page = application.children("activity").single { it.getAttribute("android:name") == ".ui.sleeptrack.HealthRationaleActivity" }
+        fun Element.filters(tag: String) = children("intent-filter").flatMap { it.children(tag) }.map { it.getAttribute("android:name") }
+        assertEquals(listOf("androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"), page.filters("action"))
+        val alias = application.children("activity-alias").single { it.getAttribute("android:name") == ".HealthPermissionUsageAlias" }
+        assertEquals(".ui.sleeptrack.HealthRationaleActivity", alias.getAttribute("android:targetActivity"))
+        assertEquals("android.permission.START_VIEW_PERMISSION_USAGE", alias.getAttribute("android:permission"))
+        assertEquals(listOf("android.intent.action.VIEW_PERMISSION_USAGE"), alias.filters("action"))
+        assertEquals(listOf("android.intent.category.HEALTH_PERMISSIONS"), alias.filters("category"))
     }
 
     @Test fun `exact alarm permissions follow the alarm clock pattern`() {
@@ -209,6 +227,8 @@ class ReleaseReadinessTest {
             ".tile.NextAlarmTileService",
             // Device admin with no policies: only the system can bind it (BIND_DEVICE_ADMIN). See docs/PERMISSIONS.md.
             ".engine.protection.WakeNudgeAdminReceiver",
+            // Health Connect opens it to show why sleep is read. Fixed text; it reads nothing from the caller's request.
+            ".ui.sleeptrack.HealthRationaleActivity", ".HealthPermissionUsageAlias",
         )
         assertEquals("Exported components changed: review hostile-caller safety, then update docs/PERMISSIONS.md and this list", reviewed, exported)
         // The tile service must stay protected by the system-only binding permission.

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -98,11 +99,19 @@ fun SleepScoreGauge(score: Int?, caption: String, modifier: Modifier = Modifier)
 
 /** Each part of the score with its points, as a bar, and how the points are given. */
 @Composable
-fun SleepScoreBreakdown(score: SleepScore.Score, modifier: Modifier = Modifier) {
+fun SleepScoreBreakdown(score: SleepScore.Score, modifier: Modifier = Modifier, otherApp: Boolean = false) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SleepScore.Part.entries.forEach { part ->
-            val points = score.parts[part] ?: 0
             val name = stringResource(partLabel(part))
+            val points = score.parts[part]
+            if (points == null) {
+                // Left out of the score, so no empty bar that would read as "0 points".
+                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.sleephealth_not_recorded), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                return@forEach
+            }
             val spoken = stringResource(R.string.sleepscore_part_spoken, name, points, part.max)
             Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,7 +122,7 @@ fun SleepScoreBreakdown(score: SleepScore.Score, modifier: Modifier = Modifier) 
             }
         }
         Text(
-            stringResource(R.string.sleepscore_how), style = MaterialTheme.typography.bodySmall,
+            stringResource(if (otherApp) R.string.sleephealth_score_how else R.string.sleepscore_how), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

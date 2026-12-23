@@ -180,6 +180,7 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
         CalmTracking(running, is24, snackbar, onImUp = viewModel::stop, onBack = onBack, modifier = modifier, smartWakeMinutes = state.smartWakeMinutes)
     } else {
         val charging = rememberCharging()
+        val health = rememberHealthConnect()
         Scaffold(
             modifier = modifier,
             snackbarHost = { SnackbarHost(snackbar) },
@@ -264,6 +265,7 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
                         }
                     }
                 }
+                healthConnectItem(health)
                 state.lastNight?.let { night ->
                     item {
                         SectionCard(stringResource(R.string.sleeptrack_last_night)) {
@@ -274,8 +276,9 @@ fun SleepTrackScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
                                     style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
                                 )
                             }
+                            night.health?.let { NightOriginLine(it) }
                             NightNumbers(night)
-                            if (night.summary.hasEstimate && night.summary.latencyMs != null) StageLegend(summary = night.summary)
+                            if (night.summary.sleepFound && night.summary.stages.isNotEmpty()) StageLegend(summary = night.summary)
                             FilledTonalButton(onClick = { nightOpen = night.sessionId }) { Text(stringResource(R.string.sleeptrack_view_night)) }
                         }
                     }

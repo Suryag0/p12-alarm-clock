@@ -68,6 +68,7 @@ fun stageColor(stage: SleepStage): Color {
         SleepStage.DEEP -> scheme.primary
         SleepStage.LIGHT -> scheme.secondary
         SleepStage.REM -> scheme.tertiary
+        SleepStage.ASLEEP -> scheme.inversePrimary
         SleepStage.AWAKE -> scheme.outline
     }
 }
@@ -76,6 +77,7 @@ fun stageLabel(stage: SleepStage): Int = when (stage) {
     SleepStage.DEEP -> R.string.sleeptrack_stage_deep
     SleepStage.LIGHT -> R.string.sleeptrack_stage_light
     SleepStage.REM -> R.string.sleeptrack_stage_rem
+    SleepStage.ASLEEP -> R.string.sleephealth_stage_asleep
     SleepStage.AWAKE -> R.string.sleeptrack_stage_awake
 }
 
@@ -89,20 +91,31 @@ fun stageMs(s: NightSummary, stage: SleepStage): Long = when (stage) {
     SleepStage.DEEP -> s.deepMs
     SleepStage.LIGHT -> s.lightMs
     SleepStage.REM -> s.remMs
+    SleepStage.ASLEEP -> s.unstagedMs
     SleepStage.AWAKE -> s.awakeMs
+}
+
+/** Every stage, but "asleep, stage not known" only where there is some; a night with nothing else is just that. */
+private fun spokenStages(s: NightSummary): List<SleepStage> = when {
+    s.unstagedMs <= 0 -> SleepStage.entries - SleepStage.ASLEEP
+    s.unstagedMs == s.asleepMs -> SleepStage.entries.filter { stageMs(s, it) > 0 }
+    else -> SleepStage.entries
 }
 
 /** "Deep 1 h 20 min, Light 3 h 05 min, …" for a screen reader. */
 fun stagesSpoken(res: Resources, s: NightSummary): String =
-    SleepStage.entries.joinToString(", ") { res.getString(R.string.sleeptrack_stage_value, res.getString(stageLabel(it)), spokenDuration(res, stageMs(s, it))) }
+    spokenStages(s).joinToString(", ") { res.getString(R.string.sleeptrack_stage_value, res.getString(stageLabel(it)), spokenDuration(res, stageMs(s, it))) }
 
 fun timeOf(ms: Long, zone: ZoneId, is24: Boolean): String = TimeText.format(Instant.ofEpochMilli(ms).atZone(zone).toLocalTime(), is24)
 
+/** The stages from the top down. "Asleep" without a stage is only for nights from other apps, so it shows only with them. */
+private fun stageLanes(unstaged: Boolean): List<SleepStage> = SleepStage.entries.reversed().filter { unstaged || it != SleepStage.ASLEEP }
+
 @Composable
-fun StageLegend(modifier: Modifier = Modifier, summary: NightSummary? = null) {
+fun StageLegend(modifier: Modifier = Modifier, summary: NightSummary? = null, unstaged: Boolean = (summary?.unstagedMs ?: 0L) > 0) {
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // Top of the bar first, as it reads.
-        listOf(SleepStage.AWAKE, SleepStage.REM, SleepStage.LIGHT, SleepStage.DEEP).forEach { stage ->
+        stageLanes(unstaged).forEach { stage ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(12.dp).background(stageColor(stage), RoundedCornerShape(3.dp)))
                 val label = stringResource(stageLabel(stage))
@@ -197,13 +210,13 @@ fun WeekStageBars(days: List<LocalDate>, main: Map<LocalDate, Night>, today: Loc
 
 /** The night as a staircase of stages: Awake on top, Deep at the bottom, time running across. */
 @Composable
-fun StageTimeline(summary: NightSummary, startedAt: Long, endedAt: Long, zone: ZoneId, is24: Boolean, modifier: Modifier = Modifier) {
+fun StageTimeline(summary: NightSummary, startedAt: Long, endedAt: Long, zone: ZoneId, is24: Boolean, modifier: Modifier = Modifier, endZone: ZoneId = zone) {
     val scheme = MaterialTheme.colorScheme
     val res = LocalResources.current
-    val lanes = listOf(SleepStage.AWAKE, SleepStage.REM, SleepStage.LIGHT, SleepStage.DEEP)
+    val lanes = stageLanes(unstaged = SleepStage.ASLEEP in summary.stages)
     val colors = SleepStage.entries.associateWith { stageColor(it) }
     val start = timeOf(startedAt, zone, is24)
-    val end = timeOf(endedAt, zone, is24)
+    val end = timeOf(endedAt, endZone, is24)
     val description = res.getString(R.string.sleeptrack_timeline_desc, start, end, stagesSpoken(res, summary))
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(modifier.semantics(mergeDescendants = true) { contentDescription = description }) {

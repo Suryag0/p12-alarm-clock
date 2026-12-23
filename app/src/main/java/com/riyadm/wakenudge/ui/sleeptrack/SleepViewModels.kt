@@ -8,7 +8,9 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.riyadm.wakenudge.core.TimeSource
+import com.riyadm.wakenudge.data.sleep.HealthRead
 import com.riyadm.wakenudge.data.sleep.NightDetail
+import com.riyadm.wakenudge.data.sleep.SleepNights
 import com.riyadm.wakenudge.data.sleep.SleepPrefs
 import com.riyadm.wakenudge.data.sleep.SleepRepository
 import com.riyadm.wakenudge.data.sleep.SnoreClip
@@ -95,6 +97,7 @@ class SleepTrackViewModel @Inject constructor(
     private val prefs: SleepPrefs,
     private val cleanup: SleepCleanup,
     private val time: TimeSource,
+    nights: SleepNights,
     settings: SettingsRepository,
 ) : ViewModel() {
     val hasSensor: Boolean = MovementSensor.available(context)
@@ -102,7 +105,7 @@ class SleepTrackViewModel @Inject constructor(
     val settings: StateFlow<AppSettings?> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val state: StateFlow<TrackUiState> = combine(
-        combine(tracker.status, repo.observeLastNight(), prefs.recordSnoring, prefs.smartWakeMinutes) { status, last, snoring, smart -> TrackUiState(status, last, snoring, smart) },
+        combine(tracker.status, nights.observeLast(), prefs.recordSnoring, prefs.smartWakeMinutes) { status, last, snoring, smart -> TrackUiState(status, last, snoring, smart) },
         repo.observeClips { time.nowMillis() }, tracker.notice,
     ) { base, clips, notice -> base.copy(clipCount = clips.size, notice = notice) }
         .stateIn(
@@ -178,12 +181,16 @@ data class SleepWeekState(
     val averages: SleepWeeks.Averages = SleepWeeks.Averages(0, null, null, null),
     val loudest: SnoreClip? = null,
     val zone: ZoneId = ZoneId.systemDefault(),
+    val health: HealthRead = HealthRead.OFF,
+    /** Part of the week is from before Health Connect started sharing with this app. */
+    val beforeHealthAccess: Boolean = false,
 )
 
 @HiltViewModel
 class SleepReportViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val repo: SleepRepository,
+    private val sleepNights: SleepNights,
     private val time: TimeSource,
     player: ClipPlayer,
     settings: SettingsRepository,
@@ -216,13 +223,15 @@ class SleepReportViewModel @Inject constructor(
             val start = SleepWeeks.weekStart(today, day).minusWeeks(back.toLong())
             val from = start.atStartOfDay(zone).toInstant().toEpochMilli()
             val to = start.plusDays(7).atStartOfDay(zone).toInstant().toEpochMilli()
-            combine(repo.observeNights(from, to), repo.observeHasAny(), repo.observeClips { time.nowMillis() }) { nights, any, clips ->
+            combine(sleepNights.observe(from, to), repo.observeHasAny(), repo.observeClips { time.nowMillis() }) { view, any, clips ->
+                val nights = view.nights
                 val main = SleepWeeks.mainNights(nights, start, zone)
                 SleepWeekState(
-                    loaded = first != null, hasAny = any, weekStart = start, today = today,
+                    loaded = first != null, hasAny = any || view.usesHealth, weekStart = start, today = today,
                     canGoForward = SleepWeeks.canGoForward(start, today, day), days = SleepWeeks.days(start),
                     nights = nights.sortedBy { it.endedAt }, main = main, averages = SleepWeeks.averages(main.values),
                     loudest = clips.filter { it.recordedAt in from until to }.maxByOrNull { it.aboveFloorDb }, zone = zone,
+                    health = view.health, beforeHealthAccess = view.beforeAccess,
                 )
             }
         }
@@ -236,7 +245,8 @@ class SleepReportViewModel @Inject constructor(
 @HiltViewModel
 class NightDetailViewModel @Inject constructor(
     @ApplicationContext context: Context,
-    private val repo: SleepRepository,
+    repo: SleepRepository,
+    private val nights: SleepNights,
     player: ClipPlayer,
     settings: SettingsRepository,
 ) : ViewModel() {
@@ -245,27 +255,37 @@ class NightDetailViewModel @Inject constructor(
     private val detail = MutableStateFlow<NightDetail?>(null)
     val night: StateFlow<NightDetail?> = detail.asStateFlow()
 
+    /** The night that was asked for is not there any more: deleted in Health Connect, or reading it was switched off. */
+    private val missing = MutableStateFlow(false)
+    val gone: StateFlow<Boolean> = missing.asStateFlow()
+
     val settings: StateFlow<AppSettings?> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun open(sessionId: Long) {
-        if (opened.value == sessionId && detail.value != null) return
+        // The same night again (a rotation, or opened once more): keep it on screen while it is looked up again.
+        if (opened.value != sessionId) detail.value = null
         opened.value = sessionId
-        detail.value = null
+        missing.value = false
         reload()
     }
 
     private fun reload() {
         val id = opened.value ?: return
-        viewModelScope.launch { detail.value = runCatching { repo.night(id) }.getOrNull() }
+        viewModelScope.launch {
+            val found = runCatching { nights.detail(id) }.getOrNull()
+            if (opened.value != id) return@launch
+            detail.value = found
+            missing.value = found == null
+        }
     }
 
     fun deleteClip(clip: SnoreClip) = clips.delete(clip) { reload() }
 
     fun deleteNight(done: () -> Unit) {
-        val id = opened.value ?: return
+        val night = detail.value?.night ?: return
         clips.stop()
         viewModelScope.launch {
-            runCatching { repo.deleteNight(id) }
+            runCatching { nights.delete(night) }
             done()
         }
     }

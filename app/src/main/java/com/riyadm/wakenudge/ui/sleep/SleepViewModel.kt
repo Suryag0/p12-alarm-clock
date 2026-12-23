@@ -3,7 +3,7 @@ package com.riyadm.wakenudge.ui.sleep
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.riyadm.wakenudge.core.TimeSource
-import com.riyadm.wakenudge.data.sleep.SleepRepository
+import com.riyadm.wakenudge.data.sleep.SleepNights
 import com.riyadm.wakenudge.domain.model.AppSettings
 import com.riyadm.wakenudge.domain.model.BedtimeSettings
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
 class SleepViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val scheduler: AlarmScheduler,
-    sleepRepo: SleepRepository,
+    sleepNights: SleepNights,
     time: TimeSource,
 ) : ViewModel() {
     val settings: StateFlow<AppSettings> = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -44,8 +44,8 @@ class SleepViewModel @Inject constructor(
      */
     val lastScored: StateFlow<LastScored> = run {
         val now = time.nowMillis()
-        combine(sleepRepo.observeNights(now - RECENT_MS, Long.MAX_VALUE), sleepRepo.observeHasAny()) { nights, any ->
-            LastScored(loaded = true, night = nights.filter { it.score != null }.maxByOrNull { it.endedAt }, anyNight = any)
+        combine(sleepNights.observe(now - RECENT_MS, Long.MAX_VALUE), sleepNights.observeHasAny()) { view, any ->
+            LastScored(loaded = true, night = view.nights.filter { it.score != null }.maxByOrNull { it.endedAt }, anyNight = any || view.nights.isNotEmpty())
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LastScored())
 
@@ -58,8 +58,11 @@ class SleepViewModel @Inject constructor(
         val today = time.now().toLocalDate()
         val from = SleepDebt.windowStart(today).atStartOfDay(zone).toInstant().toEpochMilli()
         val need = settingsRepo.settings.map { it.bedtime.sleepGoalMinutes }.distinctUntilChanged()
-        combine(sleepRepo.observeNights(from, Long.MAX_VALUE), need) { nights, needMinutes ->
-            DebtState(loaded = true, result = SleepDebt.of(nights, needMinutes, today, zone), needMinutes = needMinutes)
+        combine(sleepNights.observe(from, Long.MAX_VALUE), need) { view, needMinutes ->
+            DebtState(
+                loaded = true, result = SleepDebt.of(view.nights, needMinutes, today, zone), needMinutes = needMinutes,
+                otherApps = view.nights.any { it.health != null },
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DebtState())
 
@@ -82,7 +85,7 @@ class SleepViewModel @Inject constructor(
     }
 }
 
-data class DebtState(val loaded: Boolean = false, val result: SleepDebt.Result? = null, val needMinutes: Int = 8 * 60)
+data class DebtState(val loaded: Boolean = false, val result: SleepDebt.Result? = null, val needMinutes: Int = 8 * 60, val otherApps: Boolean = false)
 
 data class LastScored(val loaded: Boolean = false, val night: Night? = null, val anyNight: Boolean = false)
 

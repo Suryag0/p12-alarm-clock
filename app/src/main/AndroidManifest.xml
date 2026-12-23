@@ -53,6 +53,13 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!--
+        "Use sleep from Health Connect" (off by default): reads the nights other apps recorded, on this phone, while a sleep
+        screen is open. This is the only health permission: nothing is written, nothing is read in the background, and
+        nothing from before the 30 days Health Connect shares by itself. Asked for when the switch is turned on.
+    -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />
@@ -72,6 +79,8 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Health Connect before Android 14, where it is an app of its own: to see whether it is there, and to read it. -->
+        <package android:name="com.google.android.apps.healthdata" />
     </queries>
 
     <!--
@@ -304,6 +313,30 @@
             android:directBootAware="false"
             android:exported="false"
             android:grantUriPermissions="true" />
+
+        <!--
+            Why the app reads sleep. Health Connect opens it from its permission question (before Android 14 by the action,
+            from Android 14 through the alias, which only the system may start) and does not ask without it. Shows text only.
+        -->
+        <activity
+            android:name=".ui.sleeptrack.HealthRationaleActivity"
+            android:directBootAware="false"
+            android:exported="true"
+            android:theme="@style/Theme.WakeNudge">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <activity-alias
+            android:name=".HealthPermissionUsageAlias"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".ui.sleeptrack.HealthRationaleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Quick Settings tile: vacation-mode switch showing the next alarm. Only reads device-protected storage. -->
         <service

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sleep read from Health Connect: the switch, where a night came from, and the page Health Connect opens. -->
+<resources>
+    <string name="sleephealth_switch">Use sleep from Health Connect</string>
+    <string name="sleephealth_switch_hint">Sleep from your watch or another app. Read on this phone only, nothing is sent.</string>
+    <string name="sleephealth_update_needed">Health Connect needs an update first. Tap to update it.</string>
+    <string name="sleephealth_not_allowed">WakeNudge can\'t read your sleep</string>
+    <string name="sleephealth_not_allowed_hint">Allow Sleep for WakeNudge in Health Connect. Until then you see only nights tracked on this phone.</string>
+    <string name="sleephealth_allow">Allow</string>
+    <string name="sleephealth_open">Open Health Connect</string>
+
+    <!-- %1$s is the name of the app that recorded the night, for example Fitbit. -->
+    <string name="sleephealth_from">From %1$s</string>
+    <string name="sleephealth_from_unknown">From Health Connect</string>
+    <string name="sleephealth_sounds_here">sounds from this phone</string>
+    <string name="sleephealth_read_failed">Couldn\'t read Health Connect just now. Some nights may be missing.</string>
+    <string name="sleephealth_before_access">Health Connect shares only the 30 days before you allowed it. Older nights show only if this phone tracked them.</string>
+
+    <string name="sleephealth_stage_asleep">Asleep</string>
+    <string name="sleephealth_not_recorded">Not recorded, so not counted</string>
+    <string name="sleephealth_no_stages">No sleep stages were recorded for this night.</string>
+    <string name="sleephealth_no_sleep">No sleep was recorded in this session.</string>
+    <string name="sleephealth_not_scored">This night has no score: it was under an hour, or no sleep was recorded.</string>
+    <string name="sleephealth_score_how">Full points for 7 to 9 hours asleep, falling asleep within 20 minutes, under 20 minutes awake in the night, and sleeping for nine tenths of your time in bed. What wasn\'t recorded is left out, and the rest is counted up to 100. Use it to compare your own nights, not as a medical measure.</string>
+    <string name="sleephealth_how_short">Nights from another app are shown as that app recorded them.</string>
+    <string name="sleephealth_sound_times">Heard by this phone from %1$s to %2$s.</string>
+    <string name="sleephealth_delete_body">What this phone recorded that night is removed: movement, sound levels and clips. The sleep from the other app stays in Health Connect.</string>
+    <string name="sleephealth_debt_footnote">An estimate for comparing your own weeks. Not medical advice.</string>
+
+    <!-- The page Health Connect opens to explain the permission -->
+    <string name="sleephealth_why_title">Why WakeNudge reads sleep</string>
+    <string name="sleephealth_why_what">WakeNudge reads one thing from Health Connect: your sleep, with its times and stages. It shows those nights in your sleep report, sleep score and sleep debt.</string>
+    <string name="sleephealth_why_when">It reads only after you switch on \"Use sleep from Health Connect\", and only while you look at your sleep in the app. It never writes to Health Connect.</string>
+    <string name="sleephealth_why_where">Your sleep is read on this phone and is not sent anywhere. WakeNudge doesn\'t save a copy, and it is not in backups or exports.</string>
+    <string name="sleephealth_why_stop">You can stop at any time: switch it off in WakeNudge, or take the permission back in Health Connect.</string>
+</resources>

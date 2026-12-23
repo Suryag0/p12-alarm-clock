@@ -51,13 +51,17 @@ import com.riyadm.wakenudge.domain.model.TimeFormat
 import com.riyadm.wakenudge.ui.components.HeroCard
 import com.riyadm.wakenudge.ui.sleeptrack.ClipRow
 import com.riyadm.wakenudge.ui.sleeptrack.NightDetailDialog
+import com.riyadm.wakenudge.ui.sleeptrack.NightOriginLine
 import com.riyadm.wakenudge.ui.sleeptrack.SectionCard
 import com.riyadm.wakenudge.ui.sleeptrack.SleepReportViewModel
 import com.riyadm.wakenudge.ui.sleeptrack.StageLegend
 import com.riyadm.wakenudge.ui.sleeptrack.StatTile
 import com.riyadm.wakenudge.ui.sleeptrack.WeekStageBars
+import com.riyadm.wakenudge.ui.sleeptrack.healthConnectItem
+import com.riyadm.wakenudge.ui.sleeptrack.healthNotesItem
 import com.riyadm.wakenudge.ui.sleeptrack.nightTitle
 import com.riyadm.wakenudge.ui.sleeptrack.rememberClipListener
+import com.riyadm.wakenudge.ui.sleeptrack.rememberHealthConnect
 import com.riyadm.wakenudge.ui.util.currentLocale
 import com.riyadm.wakenudge.ui.util.rememberIs24Hour
 import java.time.LocalDate
@@ -82,6 +86,8 @@ fun SleepReportSection(nav: ReportNav, modifier: Modifier = Modifier, viewModel:
     var nightOpen by rememberSaveable { mutableStateOf<Long?>(null) }
     val listen = rememberClipListener(viewModel.clips)
 
+    val health = rememberHealthConnect()
+
     if (!state.loaded) return
     LazyColumn(
         modifier.fillMaxSize(),
@@ -99,6 +105,7 @@ fun SleepReportSection(nav: ReportNav, modifier: Modifier = Modifier, viewModel:
                     }
                 }
             }
+            healthConnectItem(health)
             item { HowNote() }
             return@LazyColumn
         }
@@ -106,6 +113,7 @@ fun SleepReportSection(nav: ReportNav, modifier: Modifier = Modifier, viewModel:
             // [weekStart] begins a week and today lies in this week, so whole weeks between them is how far back this is.
             ReportWeekPicker(state.weekStart, (state.today.toEpochDay() - state.weekStart.toEpochDay()) / 7, state.canGoForward, viewModel::previousWeek, viewModel::nextWeek)
         }
+        healthNotesItem(state.health, state.beforeHealthAccess)
         item {
             val none = stringResource(R.string.sleeptrack_none_value)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -124,7 +132,7 @@ fun SleepReportSection(nav: ReportNav, modifier: Modifier = Modifier, viewModel:
         item {
             SectionCard(stringResource(R.string.sleeptrack_week_chart)) {
                 WeekStageBars(state.days, state.main, state.today)
-                StageLegend()
+                StageLegend(unstaged = state.main.values.any { it.summary.unstagedMs > 0 })
             }
         }
         state.loudest?.let { clip ->
@@ -163,20 +171,22 @@ fun SleepReportSection(nav: ReportNav, modifier: Modifier = Modifier, viewModel:
                                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                             )
                         }
+                        night.health?.let { NightOriginLine(it) }
                         if (night.short) Text(stringResource(R.string.sleeptrack_short), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
             }
         }
-        item { HowNote() }
+        healthConnectItem(health)
+        item { HowNote(otherApps = state.nights.any { it.health != null }) }
     }
     nightOpen?.let { id -> NightDetailDialog(id, onDismiss = { nightOpen = null }) }
 }
 
 @Composable
-private fun HowNote() {
+private fun HowNote(otherApps: Boolean = false) {
     Text(
-        stringResource(R.string.sleeptrack_how_short), style = MaterialTheme.typography.bodySmall,
+        stringResource(R.string.sleeptrack_how_short) + if (otherApps) " " + stringResource(R.string.sleephealth_how_short) else "", style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp),
     )
 }

@@ -70,7 +70,7 @@ internal fun SleepDebtCard(state: DebtState, onStepNeed: (up: Boolean) -> Unit) 
                         },
                     )
                     Text(
-                        stringResource(R.string.sleepdebt_footnote), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                        stringResource(if (state.otherApps) R.string.sleephealth_debt_footnote else R.string.sleepdebt_footnote), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                         modifier = Modifier.padding(end = 12.dp),
                     )
                 }

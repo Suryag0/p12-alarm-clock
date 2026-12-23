@@ -249,6 +249,12 @@ androidComponents {
                         "com.riyadm.wakenudge.widget.ClockWidgetReceiver" to "",
                         "com.riyadm.wakenudge.widget.AlarmListWidgetReceiver" to "",
                         "com.riyadm.wakenudge.widget.WorldClockWidgetReceiver" to "",
+                        // Glance finds a kind of widget's placed copies by the class of its GlanceAppWidget. When R8 merged two
+                        // of these classes, every alarm change redrew the world clock widgets as next-alarm widgets.
+                        "com.riyadm.wakenudge.widget.NextAlarmWidget" to "",
+                        "com.riyadm.wakenudge.widget.ClockWidget" to "",
+                        "com.riyadm.wakenudge.widget.AlarmListWidget" to "",
+                        "com.riyadm.wakenudge.widget.WorldClockWidget" to "",
                     ),
                 )
             }

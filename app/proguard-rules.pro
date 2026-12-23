@@ -28,5 +28,10 @@
 # were removed, and Skip next, Undo skip and the alarm list's switches did nothing in release builds.
 -keep class * extends androidx.glance.appwidget.action.ActionCallback { public <init>(); }
 
+# Glance finds the placed copies of a widget by the class name of its GlanceAppWidget. R8 may merge two such classes that
+# look alike (it merged NextAlarmWidget and WorldClockWidget), and then a redraw of one kind of widget draws over the
+# other kind. Kept with their names, which also stay the same from one release to the next.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget { public <init>(); }
+
 # Room creates the independent sleep sounds settings database by name.
 -keep class com.riyadm.wakenudge.engine.sounds.SleepSoundsDatabase_Impl { public <init>(); }

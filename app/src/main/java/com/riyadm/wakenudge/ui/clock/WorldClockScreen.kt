@@ -164,7 +164,7 @@ fun WorldClockScreen(modifier: Modifier = Modifier, viewModel: WorldClockViewMod
     }
     if (adding) {
         AddCitySheet(
-            zones = viewModel.allZones,
+            zones = WorldClockViewModel.allZones,
             onPick = { viewModel.add(it); adding = false },
             onDismiss = { adding = false },
         )
@@ -217,7 +217,7 @@ private fun ClockCard(
 }
 
 @Composable
-private fun AddCitySheet(zones: List<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun AddCitySheet(zones: List<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val results = remember(query, zones) {
         val q = query.trim().replace(' ', '_').lowercase()

@@ -25,15 +25,15 @@ class WorldClockViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val settings: StateFlow<AppSettings> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
-    /** Every zone the device knows, in "Region/City" form, as pickable candidates (offline, from the JDK tz database). */
-    val allZones: List<String> by lazy {
-        ZoneId.getAvailableZoneIds().filter { '/' in it && !it.startsWith("Etc/") && !it.startsWith("SystemV/") && !it.startsWith("US/") }.sorted()
-    }
-
     fun add(zoneId: String) = viewModelScope.launch { repo.add(WorldClockCity(zoneId, Formatters.cityName(zoneId))) }
     fun remove(zoneId: String) = viewModelScope.launch { repo.remove(zoneId) }
 
     companion object {
+        /** Every zone the device knows, in "Region/City" form, as pickable candidates (offline, from the JDK tz database). */
+        val allZones: List<String> by lazy {
+            ZoneId.getAvailableZoneIds().filter { '/' in it && !it.startsWith("Etc/") && !it.startsWith("SystemV/") && !it.startsWith("US/") }.sorted()
+        }
+
         val Popular = listOf(
             "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Tokyo", "Asia/Dubai",
             "Asia/Dhaka", "Asia/Kolkata", "Asia/Singapore", "Australia/Sydney", "Europe/Paris",

@@ -17,6 +17,7 @@ import com.riyadm.wakenudge.ui.nav.AlarmsRoute
 import com.riyadm.wakenudge.ui.nav.HealthRoute
 import com.riyadm.wakenudge.ui.nav.SleepRoute
 import com.riyadm.wakenudge.ui.nav.TimerRoute
+import com.riyadm.wakenudge.ui.nav.WorldClockRoute
 import com.riyadm.wakenudge.update.UpdateChecker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.DayOfWeek
@@ -102,6 +103,7 @@ class MainViewModel @Inject constructor(
         when (intent.action) {
             MainActivity.ACTION_SHOW_ALARMS, AlarmClock.ACTION_SHOW_ALARMS -> _commands.send(AlarmsRoute)
             MainActivity.ACTION_SHOW_TIMERS, AlarmClock.ACTION_SHOW_TIMERS -> _commands.send(TimerRoute)
+            MainActivity.ACTION_SHOW_WORLD_CLOCK -> _commands.send(WorldClockRoute)
             MainActivity.ACTION_SHOW_SLEEP -> _commands.send(SleepRoute)
             // A fix opens over Alarm Health (MainActivity starts it), so coming back shows the check again.
             MainActivity.ACTION_SHOW_HEALTH, MainActivity.ACTION_HEALTH_FIX -> _commands.send(HealthRoute)

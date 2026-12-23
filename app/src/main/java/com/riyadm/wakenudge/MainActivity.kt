@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_SHOW_ALARMS = "com.riyadm.wakenudge.action.SHOW_ALARMS"
         const val ACTION_SHOW_TIMERS = "com.riyadm.wakenudge.action.SHOW_TIMERS"
+        const val ACTION_SHOW_WORLD_CLOCK = "com.riyadm.wakenudge.action.SHOW_WORLD_CLOCK"
         const val ACTION_SHOW_SLEEP = "com.riyadm.wakenudge.action.SHOW_SLEEP"
         const val ACTION_SHOW_HEALTH = "com.riyadm.wakenudge.action.SHOW_HEALTH"
         const val ACTION_HEALTH_FIX = "com.riyadm.wakenudge.action.HEALTH_FIX"

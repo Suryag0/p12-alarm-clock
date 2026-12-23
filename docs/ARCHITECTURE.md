@@ -635,8 +635,8 @@ hostile file cannot point at a path outside `ring_backgrounds/`; an older file w
 ## Sleep tracking, sleep sounds and habits: kept apart from the alarm
 
 Three features live next to the alarm engine without becoming part of it, and later ones follow the same arrangement:
-smart wake, the automation events, sleep debt, Breathe and the alarm-sound recorder's use of the microphone (see the end
-of this section). The rule they follow is that a bug in any
+smart wake, the automation events, sleep debt, Breathe, the alarm-sound recorder's use of the microphone, the bedtime tag
+and sleep from Health Connect (see the end of this section). The rule they follow is that a bug in any
 of them must not be able to stop, delay or quieten a ring.
 
 **Their own storage.** Each has its own Room database, provided by its own Hilt module, with its schema exported under
@@ -919,6 +919,33 @@ The view model only reads `RingSessionStore.session`, collected on `Dispatchers.
 `SoundRecorderViewModel` uses `MicTake`, and the recorder and its clean-up never write the ring or reach
 `RingController`. Where the recording goes is under "Recorded alarm sounds" in "Alarm options" below.
 
+**The bedtime tag** (`domain/sleep/BedtimeTag.kt`, `engine/sleeptrack/BedtimeTagStore.kt`, `ui/sleeptrack/BedtimeTag*.kt`).
+A tag carries one NDEF external record, `<application id>:sleep`, with a version byte and a random 128-bit token, and,
+where it fits, an application record so that no other app is offered it. Android opens `BedtimeTagActivity` for it. That
+activity is exported, so any app can send the same intent with anything in it: it compares the token in constant time and
+passes only a yes or no to Track my sleep through `BedtimeTagInbox`, in memory, never in an intent, and dropped after 30
+seconds. `BedtimeTagPolicy` then decides, and has no outcome that stops tracking: an alarm that is on comes first
+(nothing opens), then the token, then a running night, then a pending snooze, then the same permissions the Start button
+asks for. Tracking starts from the visible screen, as the button does. The token is in no backup, so a restored phone has
+no bedtime tag. The NFC mission keeps reader mode on until its screen is gone and lets go of a tag with
+`NfcAdapter.ignore`, so a mission tag that is the bedtime tag too does not start tracking as the alarm ends.
+
+**Sleep from Health Connect** (`domain/sleep/HealthSleep.kt`, `data/sleep/HealthSleepSource.kt`, `HealthConnectSource.kt`,
+`SleepNights.kt`). `HealthConnectSource` is the only code that touches the library, behind an interface with a fake in the
+tests. It can only read, and only sleep. `HealthNights` drops impossible sessions, picks one app per night (stages first,
+then the longest sleep) and joins a night this phone tracked too: times and stages from the other app, sounds and clips
+from the phone, unless the other app saw less than half of the sleep the phone did. The screens show the phone's own
+nights at once and add the others when they arrive. Nothing read is stored, exported or backed up. A night's
+`notRecorded` lists the score parts it has no data for; `SleepScore` leaves those out and scales the rest to 100, and
+gives a night of the phone's own the same score as before. Smart wake never sees any of this, and
+`HealthConnectGuardTest` keeps the export, the backup and the engine away from it.
+
+**The world clock widget** (`widget/WorldClock*.kt`). Time and date are `TextClock`s with the city's zone, so the launcher
+ticks them. Only the "Tomorrow, +5 h" line is text of the app's own: `WorldClocks.nextChange` works out when it can next
+become untrue (midnight in a city, a clock change there or here) and `SurfaceRollover` redraws then, with an alarm that
+does not wake the phone. Without a world clock widget no such moment is armed. What each widget shows is kept by widget id
+in `WorldClockChoices`, with the zone and the name, so a clock deleted in the app stays on the widget.
+
 **Release builds.** `verifyReflectiveConstructorsRelease` also checks the constructors of `SleepDatabase_Impl`,
 `HabitDatabase_Impl` and `SleepSoundsDatabase_Impl` (the last also has a keep rule in `app/proguard-rules.pro`). It
 checks the widgets' too. Glance creates a widget button's `ActionCallback` by name with its no-argument constructor when
@@ -926,9 +953,9 @@ the button is tapped, and its own consumer rule keeps the class but names no mem
 `SkipNextCallback`, `UndoSkipCallback` and `ToggleAlarmCallback`: in a minified build Skip next, Undo skip and the alarm
 list widget's switches did nothing, and Glance caught and logged the `NoSuchMethodException`. `proguard-rules.pro` now
 has `-keep class * extends androidx.glance.appwidget.action.ActionCallback { public <init>(); }`, and the check list
-holds the three callbacks (it failed on them before the rule) and the three widget receivers
-(`NextAlarmWidgetReceiver`, `ClockWidgetReceiver`, `AlarmListWidgetReceiver`), which Glance also creates by name and the
-manifest keeps today. Debug builds are not minified, so only a release build shows this.
+holds the three callbacks (it failed on them before the rule) and the four widget receivers
+(`NextAlarmWidgetReceiver`, `ClockWidgetReceiver`, `AlarmListWidgetReceiver`, `WorldClockWidgetReceiver`), which Glance
+also creates by name and the manifest keeps today. Debug builds are not minified, so only a release build shows this.
 
 ## Alarm options, as the user sees them
 

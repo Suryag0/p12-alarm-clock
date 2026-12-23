@@ -112,7 +112,8 @@ and AMOLED themes.
 | **Offline, no ads, no tracking** | No accounts, no analytics, no ad SDKs. The only thing that goes online is the optional update check. See [Privacy](#privacy). |
 | **Open source** | Apache License 2.0, Kotlin and Jetpack Compose, with a large automated test suite. |
 | **Weekly wake-up report** | The Report tab shows, for any week, your average wake-up time, how long it took from the first ring to getting up, a bar per day and a daily report of every ring. Streaks and "How it went" are there too. |
-| **Sleep tracking** | Put the phone on the mattress and tap Start. In the morning: a sleep score out of 100, time asleep, time to fall asleep, time awake and stages. **Stages are estimated from movement and sound, not measured.** Snore recording is optional and off by default; the clips stay on the phone and are deleted after 7 days. The microphone stops the moment an alarm rings. Export every night as a CSV file wherever you choose. |
+| **Sleep tracking** | Put the phone on the mattress and tap Start. In the morning: a sleep score out of 100, time asleep, time to fall asleep, time awake and stages. **Stages are estimated from movement and sound, not measured.** Snore recording is optional and off by default; the clips stay on the phone and are deleted after 7 days. The microphone stops the moment an alarm rings. Export every night as a CSV file wherever you choose. Forget to start it? Touch an NFC **bedtime tag** by your bed. |
+| **Sleep from your watch** | Off by default. Read the nights your watch or another app keeps in Health Connect into the same report, score and sleep debt. Read-only, on the phone, and no copy is kept. |
 | **Smart wake** | Off by default. While a night is tracked, your next alarm may ring up to 10, 20 or 30 minutes early, the first time you move after having slept. It is a rule of thumb from movement, not a measurement of sleep stages, and the alarm never rings later than you set it. |
 | **Your picture, then your app** | Per alarm: your own picture behind the ring screen, darkened so the text stays readable, and an app that opens once you dismiss it (a podcast, the news, your to-do list). |
 | **Events for automation apps** | Off by default. Switched on, Tasker, Home Assistant and similar apps on the phone can react when an alarm rings, is snoozed, dismissed or missed. Nothing leaves the phone unless such an app sends it on. |
@@ -191,6 +192,10 @@ Turn on the light works best when the switch is away from your bed: a lamp you c
   30 seconds, never the raw readings. Delete a snore clip, all clips or a whole night whenever you like
 - Smart wake (off, or up to 10, 20 or 30 minutes early) rings the next alarm early at most once a night, as that
   alarm's own ring, and the alarm's time stays the latest it can ring
+- Bedtime tag: an NFC tag that starts tracking when you touch it with the unlocked phone. It never stops a night, and
+  only tags set up on this phone work
+- Sleep from Health Connect: nights from a watch or another app, marked with where they came from. A night both recorded
+  is shown once. Health Connect shares the 30 days before you allowed it
 - Export my nights saves every tracked night as a CSV file (times, time asleep, stages, score; no sound) through
   Android's file picker
 - Sleep sounds play on the media volume, never the alarm stream, and stop when headphones disconnect. Timer from 15 to 90
@@ -203,7 +208,8 @@ Turn on the light works best when the switch is away from your bed: a lamp you c
 
 **Clock tools**
 - Timer, stopwatch with laps, world clock, live countdown to the next alarm
-- Home-screen widgets (next alarm, alarm list, clock) and a Quick Settings tile
+- Home-screen widgets (next alarm, alarm list, clock, world clock) and a Quick Settings tile. The world clock widget shows
+  one city of your choice or all your world clocks
 
 **Data**
 - Local backup and restore to a JSON file you choose, with validation and a preview before anything is replaced. It holds
@@ -278,8 +284,8 @@ WakeNudge makes getting back to sleep hard. It can't make it impossible, and no 
 ## Privacy
 
 No accounts, no ads, no analytics, no crash reporting, no tracking SDKs. Alarms, history, settings, habits and sleep
-nights are stored only in the app's private storage on your phone. Permissions such as camera, step counter, microphone
-and calendar are requested only when you use the feature that needs them ([every permission, and why](docs/PERMISSIONS.md)).
+nights are stored only in the app's private storage on your phone. Permissions such as camera, step counter, microphone,
+calendar and sleep from Health Connect are requested only when you use the feature that needs them ([every permission, and why](docs/PERMISSIONS.md)).
 The microphone is used only by sleep tracking if you switch on snore recording, and by the sound picker while you record
 your own alarm sound. Events for automation apps are
 off by default; switched on, any app on the phone can receive when an alarm rings and its label.

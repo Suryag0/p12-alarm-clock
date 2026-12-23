@@ -4,6 +4,41 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 Releases are built and published automatically from `main` and numbered `MAJOR.MINOR.N`, where `N` is the commit count
 (see [docs/RELEASING.md](docs/RELEASING.md)); the notes of each GitHub release list the commits it contains.
 
+## A world clock widget, a bedtime tag and sleep from Health Connect
+
+Three things people asked for on GitHub. All of them are optional, work without the internet and leave every alarm alone.
+
+### Added
+- **World clock widget** ([#10](https://github.com/riyadmondol2006/WakeNudge/issues/10)): the time and date in another
+  city on your home screen, with how far it is ahead or behind and "Tomorrow" or "Yesterday" when the date differs. When
+  you place it, choose one of the app's world clocks, all of them as a list, or another city just for that widget. Place
+  as many as you like, resize them (tall with big digits, or one line), and long-press one to change its city on
+  Android 12 and later. It follows the app's 12- or 24-hour setting. The home screen keeps the time itself, so the widget
+  never wakes the phone
+- **Bedtime tag** ([#12](https://github.com/riyadmondol2006/WakeNudge/issues/12)): stick an NFC tag by your bed and touch
+  it with your unlocked phone to start sleep tracking. Set it up in Track my sleep, under "Bedtime tag". Touching it
+  again never ends the night, it does nothing while an alarm is on, and only tags you set up on this phone can start
+  tracking. The app asks before it replaces anything on a tag and never locks one. You can use the same tag for the NFC
+  mission
+- **Sleep from Health Connect** ([#16](https://github.com/riyadmondol2006/WakeNudge/issues/16)): switch on "Use sleep from
+  Health Connect" in the Report tab under Sleep, or in Track my sleep, and the nights your watch or another app recorded
+  appear in the week chart, the sleep score, the sleep debt and the night's details, marked with where they came from. A
+  night this phone tracked too is shown once: times and stages from the other app, sounds and clips from the phone. Off
+  by default and read-only: sleep is the only health data the app can ask for, and it keeps no copy
+
+### Changed
+- Parts of a sleep score with nothing recorded, such as the time to fall asleep on some watches, are left out and marked
+  "Not recorded", and the rest counts for the whole 100. Scores of nights tracked by this phone stay the same
+
+### Known limits
+- Android reads NFC tags only while the screen is on and the phone is unlocked
+- A phone restored from a backup does not know your bedtime tag; set it up again with one touch
+- Health Connect shares only the 30 days before you allowed it, and older weeks say so. On Android 9 to 13 it is an app
+  of its own; without it the switch is not shown
+- Smart wake and the CSV export use only what this phone recorded
+- "Tomorrow, +5 h" on the widget can change a few minutes after midnight, because the update waits until the phone is
+  awake anyway. The time and the date are always right
+
 ## Fixes from a bug hunt
 
 The whole app was read again, in three parts, for ways an alarm could fail to ring, fail to stop, or lose something of

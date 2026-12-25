@@ -52,11 +52,11 @@
     <string name="settings_ai_privacy">The API key is stored only on this phone and is left out of backups. Mission photos are sent to this endpoint and are not saved on the phone.</string>
     <string name="settings_ai_connection">Connection</string>
     <string name="settings_ai_base_url">Base URL</string>
-    <string name="settings_ai_base_url_hint">e.g. https://api.openai.com/v1</string>
+    <string name="settings_ai_base_url_hint">Default: https://openrouter.ai/api/v1</string>
     <string name="settings_ai_api_key">API key</string>
-    <string name="settings_ai_api_key_hint">Leave empty for local servers that need no key</string>
+    <string name="settings_ai_api_key_hint">Paste your OpenRouter API key (leave empty for local servers that need no key)</string>
     <string name="settings_ai_model">Model</string>
-    <string name="settings_ai_model_hint">e.g. gpt-4o-mini</string>
+    <string name="settings_ai_model_hint">Default: deepseek/deepseek-v4.1-flash-1214</string>
     <string name="settings_ai_not_set">Not set</string>
     <string name="settings_ai_key_set">Set (hidden)</string>
     <string name="settings_ai_test">Test connection</string>
@@ -68,7 +68,7 @@
     <string name="settings_ai_edit_base_url">Base URL</string>
     <string name="settings_ai_edit_api_key">API key</string>
     <string name="settings_ai_edit_model">Model</string>
-    <string name="settings_ai_edit_hint_base_url">Address of the OpenAI-compatible API, usually ending in /v1.</string>
+    <string name="settings_ai_edit_hint_base_url">Address of the OpenAI-compatible API, usually ending in /v1. Default: https://openrouter.ai/api/v1.</string>
     <string name="settings_ai_edit_hint_api_key">Sent as a Bearer token. Stored on this phone only.</string>
-    <string name="settings_ai_edit_hint_model">Name of the vision model, e.g. gpt-4o-mini, google/gemini-2.0-flash-001 or llava.</string>
+    <string name="settings_ai_edit_hint_model">Name of the vision model. Default: deepseek/deepseek-v4.1-flash-1214.</string>
 </resources>

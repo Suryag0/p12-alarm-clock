@@ -43,9 +43,15 @@ class SettingsRepositoryImpl @Inject constructor(
         store.edit { prefs -> prefs[KEY] = encode(settings) }
     }
 
-    private fun decode(json: String?): AppSettings =
-        if (json == null) AppSettings()
+    private fun decode(json: String?): AppSettings {
+        val parsed = if (json == null) AppSettings()
         else runCatching { WakeJson.instance.decodeFromString(AppSettings.serializer(), json) }.getOrDefault(AppSettings())
+        // Settings saved by an older build stored empty AI fields; treat them as the built-in defaults.
+        return parsed.copy(
+            aiBaseUrl = parsed.aiBaseUrl.ifBlank { AppSettings.DEFAULT_AI_BASE_URL },
+            aiModel = parsed.aiModel.ifBlank { AppSettings.DEFAULT_AI_MODEL },
+        )
+    }
 
     private fun encode(settings: AppSettings): String = WakeJson.instance.encodeToString(AppSettings.serializer(), settings)
 

@@ -133,10 +133,10 @@ data class AppSettings(
      * dismissed, and when the still-awake check passes or fails. Off by default: other apps would see the alarm labels.
      */
     val automationEvents: Boolean = false,
-    /** P12: OpenAI-compatible AI vision endpoint for the bed-made and brush-teeth missions. Empty = not set up. */
-    val aiBaseUrl: String = "",
+    /** P12: OpenAI-compatible AI vision endpoint for the bed-made and brush-teeth missions. */
+    val aiBaseUrl: String = DEFAULT_AI_BASE_URL,
     val aiApiKey: String = "",
-    val aiModel: String = "",
+    val aiModel: String = DEFAULT_AI_MODEL,
 ) {
     /**
      * The three update fields, the automation-events switch and the AI credentials describe this installation, not the
@@ -162,5 +162,11 @@ data class AppSettings(
         WeekStart.MONDAY -> DayOfWeek.MONDAY
         WeekStart.SATURDAY -> DayOfWeek.SATURDAY
         WeekStart.SUNDAY -> DayOfWeek.SUNDAY
+    }
+
+    companion object {
+        /** P12 defaults: OpenRouter endpoint and vision model; the user only has to paste their API key. */
+        const val DEFAULT_AI_BASE_URL = "https://openrouter.ai/api/v1"
+        const val DEFAULT_AI_MODEL = "deepseek/deepseek-v4.1-flash-1214"
     }
 }

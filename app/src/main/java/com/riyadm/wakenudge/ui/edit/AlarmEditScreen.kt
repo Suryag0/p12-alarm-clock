@@ -366,10 +366,9 @@ private fun LockBanner(lock: com.riyadm.wakenudge.domain.scheduling.EditLock, by
 @Composable
 private fun TimeCard(alarm: Alarm, upcoming: List<java.time.ZonedDateTime>, is24: Boolean, enabled: Boolean, update: ((Alarm) -> Alarm) -> Unit) {
     val context = LocalContext.current
-    val resources = LocalResources.current
-    // P12: three ways to set the time, switchable right here in the editor: scroll wheels, a round clock dial
-    // (drag the hour / minute hand) and a typed time. Not remembered across screens on purpose: a fresh editor
-    // opens on the wheels, as before, and the switcher is always visible.
+    // P12: two ways to set the time, switchable in the editor: scroll wheels or a round clock dial.
+    // Typing is not a separate mode (it used to be a button below the wheels) — the "Type time" button opens
+    // the same keyboard dialog and then returns to the current mode.
     var mode by remember { mutableStateOf(TimeMode.SCROLL) }
     var typing by remember { mutableStateOf(false) }
     val setTime: (Int, Int) -> Unit = { h, m -> if (enabled) update { it.copy(hour = h, minute = m) } }
@@ -382,20 +381,14 @@ private fun TimeCard(alarm: Alarm, upcoming: List<java.time.ZonedDateTime>, is24
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TimeModeChip(stringResource(R.string.time_mode_scroll), TimeMode.SCROLL, mode, enabled) { mode = it }
                 TimeModeChip(stringResource(R.string.time_mode_dial), TimeMode.DIAL, mode, enabled) { mode = it }
-                TimeModeChip(stringResource(R.string.time_mode_type), TimeMode.TYPE, mode, enabled) { mode = it }
             }
             when (mode) {
                 TimeMode.SCROLL -> AlarmTimePicker(alarm.hour, alarm.minute, is24, onChange = setTime, enabled = enabled, modifier = Modifier.padding(top = 4.dp))
                 TimeMode.DIAL -> ClockDialPicker(alarm.hour, alarm.minute, is24, onChange = setTime, enabled = enabled)
-                TimeMode.TYPE -> {
-                    // The typed time keeps the big wheels visible (read-only) so the time being set is always shown;
-                    // the same Material dialog used before opens straight away and reports back here.
-                    AlarmTimePicker(alarm.hour, alarm.minute, is24, onChange = setTime, enabled = false, modifier = Modifier.padding(top = 4.dp))
-                    TextButton(onClick = { typing = true }, enabled = enabled) {
-                        Icon(Icons.Outlined.Edit, null, Modifier.padding(end = 8.dp))
-                        Text(stringResource(R.string.picker_type_time))
-                    }
-                }
+            }
+            TextButton(onClick = { typing = true }, enabled = enabled) {
+                Icon(Icons.Outlined.Edit, null, Modifier.padding(end = 8.dp))
+                Text(stringResource(R.string.picker_type_time))
             }
             val first = upcoming.firstOrNull()
             val now = java.time.ZonedDateTime.now()
@@ -406,7 +399,7 @@ private fun TimeCard(alarm: Alarm, upcoming: List<java.time.ZonedDateTime>, is24
                 style = MaterialTheme.typography.titleMedium,
                 // "Will not ring" is a problem to fix before saving, not information.
                 color = if (first != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
             if (upcoming.size > 1) {
                 Text(
@@ -416,16 +409,13 @@ private fun TimeCard(alarm: Alarm, upcoming: List<java.time.ZonedDateTime>, is24
             }
         }
     }
-    // In TYPE mode the dialog opens by itself each time the mode is picked (or the editor opens on a draft that
-    // had it); dismissing it sets typing = false and the "Type time" button reopens it.
-    LaunchedEffect(mode) { if (mode == TimeMode.TYPE) typing = true }
     if (typing) {
         TimeEntryDialog(alarm.hour, alarm.minute, is24, onConfirm = { h, m -> setTime(h, m); typing = false }, onDismiss = { typing = false })
     }
 }
 
-/** How the editor's time is set: the scrolling wheels, the round dial, or a typed time. */
-private enum class TimeMode { SCROLL, DIAL, TYPE }
+/** How the editor's time is set: the scrolling wheels or the round dial. */
+private enum class TimeMode { SCROLL, DIAL }
 
 @Composable
 private fun TimeModeChip(label: String, value: TimeMode, current: TimeMode, enabled: Boolean, onPick: (TimeMode) -> Unit) {

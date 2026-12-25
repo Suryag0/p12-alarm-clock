@@ -38,7 +38,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.riyadm.wakenudge.R
+import com.riyadm.wakenudge.core.TimeText
 import com.riyadm.wakenudge.ui.theme.LocalWakeHaptics
+import com.riyadm.wakenudge.ui.util.currentLocale
+import java.time.LocalTime
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -113,6 +116,29 @@ fun ClockDialPicker(
                 enabled = enabled,
                 label = { Text(stringResource(R.string.picker_minute)) },
             )
+        }
+        if (!is24) {
+            // 12-hour dial only shows 1-12 on the face, so AM/PM must be chosen explicitly.
+            val locale = currentLocale()
+            val amPm = remember(locale) {
+                listOf(LocalTime.of(9, 0), LocalTime.of(21, 0)).map { TimeText.parts(it, is24 = false, locale).second }
+            }
+            val pm = hour >= 12
+            Row(modifier = Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(
+                    selected = !pm,
+                    onClick = { if (enabled) onChange(hour % 12, minute) },
+                    enabled = enabled,
+                    label = { Text(amPm.getOrElse(0) { "AM" }) },
+                )
+                Box(Modifier.width(8.dp))
+                FilterChip(
+                    selected = pm,
+                    onClick = { if (enabled) onChange((hour % 12) + 12, minute) },
+                    enabled = enabled,
+                    label = { Text(amPm.getOrElse(1) { "PM" }) },
+                )
+            }
         }
         Box(
             Modifier

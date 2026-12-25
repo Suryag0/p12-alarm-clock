@@ -303,7 +303,12 @@ class HardnessPresetsTest {
         assertFalse(HardnessPresets.isStrict(HardnessPresets.apply(Hardness.NORMAL, Alarm())))
         assertTrue(HardnessPresets.isStrict(HardnessPresets.apply(Hardness.HARD, Alarm())))
         assertTrue(HardnessPresets.isStrict(HardnessPresets.apply(Hardness.NO_MERCY, Alarm())))
-        val hardCustom = HardnessPresets.apply(Hardness.HARD, Alarm()).let { it.copy(antiOversleep = it.antiOversleep.copy(editLockMinutes = 60)) }
+        val hardCustom = HardnessPresets.apply(Hardness.HARD, Alarm()).let {
+            it.copy(
+                missions = listOf(MissionConfig(MissionType.MATH)),
+                antiOversleep = it.antiOversleep.copy(editLockMinutes = 60),
+            )
+        }
         assertTrue(HardnessPresets.isStrict(hardCustom))
         assertFalse(HardnessPresets.isStrict(hardCustom.copy(antiOversleep = hardCustom.antiOversleep.copy(emergencyStopEnabled = true))))
     }

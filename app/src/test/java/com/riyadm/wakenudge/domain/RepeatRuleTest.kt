@@ -219,8 +219,12 @@ class RepeatRuleTest {
     @Test fun `normalized keeps monthly patterns and clears stray fields`() {
         val day15 = monthlyDay(15).copy(repeatDaysMask = monWed, repeatEveryWeeks = 3, repeatAnchorEpochDay = monday.toEpochDay())
         assertEquals(Alarm(repeatDaysMask = Alarm.EVERY_DAY_MASK, repeatMonthDay = 15), RepeatRule.normalized(day15))
-        val sunday = nthWeekday(RepeatRule.LAST_NTH, DayOfWeek.SUNDAY).copy(repeatDaysMask = monWed, cycleOnDays = 2, cycleOffDays = 2)
+        val sunday = nthWeekday(RepeatRule.LAST_NTH, DayOfWeek.SUNDAY).copy(
+            repeatDaysMask = monWed, repeatEveryWeeks = 3, repeatAnchorEpochDay = monday.toEpochDay(),
+        )
         assertEquals(Alarm(repeatDaysMask = Alarm.EVERY_DAY_MASK, repeatNthWeekday = 5, repeatNthDay = 7), RepeatRule.normalized(sunday))
+        // A cycle and an Nth-weekday pattern together are corrupt: plain weekly.
+        assertEquals(Alarm(repeatDaysMask = monWed), RepeatRule.normalized(sunday.copy(cycleOnDays = 2, cycleOffDays = 2)))
         assertEquals(Alarm(repeatDaysMask = monWed), RepeatRule.normalized(monthlyDay(32)))
         // A one-time alarm has no monthly pattern.
         assertEquals(Alarm(), RepeatRule.normalized(monthlyDay(15).copy(repeatDaysMask = 0)))

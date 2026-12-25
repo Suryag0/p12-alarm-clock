@@ -17,6 +17,8 @@ keystore.properties
 /.kotlin/
 # local scratch
 /tmp/
+/codegraph/
+.codegraph/
 
 # Browser-automation snapshots
 /.playwright-mcp/

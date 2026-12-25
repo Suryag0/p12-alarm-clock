@@ -83,10 +83,9 @@ jobs:
     needs: verify
     # Only pushes to main release, and not in forks (they have no signing key). Put [skip release] in the message of the
     # newest commit of a push to publish nothing.
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main'
-      && github.event.repository.fork == false
-      && !contains(github.event.head_commit.message, '[skip release]')
+    # P12 personal build: publishing signed GitHub Releases is disabled here (no signing secrets).
+    # The upstream condition was: event push on main, not a fork, and no [skip release] in the newest commit message.
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

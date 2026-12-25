@@ -132,11 +132,11 @@ private fun bedPrompt(difficulty: Difficulty): String {
 private fun brush1Prompt(difficulty: Difficulty): String {
     val criteria = when (difficulty) {
         Difficulty.EASY ->
-            "Be lenient (EASY level). PASS if a person is visible and a toothbrush is in their mouth or held near their mouth. Toothpaste foam is not required, and the photo may be a little blurry or dark."
+            "Be lenient (EASY level). PASS if a person is visible and a toothbrush is in their mouth or held near their mouth. The photo may be a little blurry or dark. Toothpaste foam is not required."
         Difficulty.MEDIUM ->
-            "PASS only if a person is visible with a toothbrush in their mouth or held at their mouth, with toothpaste foam visible on the mouth or toothbrush (or clearly brushing)."
+            "PASS only if a person is visible with a toothbrush in their mouth or held at their mouth, clearly brushing. Toothpaste foam is not required."
         Difficulty.HARD ->
-            "Be strict (HARD level). PASS only if the person's face is clearly visible, a toothbrush is clearly in their mouth, and toothpaste foam is clearly visible on the mouth or toothbrush."
+            "Be strict (HARD level). PASS only if the person's face is clearly visible and a toothbrush is clearly in their mouth. Toothpaste foam is not required."
     }
     return "You are checking a wake-up mission from one photo taken on a phone. Mission: the person is brushing their teeth right now. This is photo 1 of 2, taken at the start of a 1.5-minute brush.\n$criteria\n" +
         "FAIL if no person is visible, no toothbrush is visible, the toothbrush is not in or near the mouth, or the photo is too dark or blurry to tell.\n$PROMPT_FORMAT"
@@ -147,9 +147,9 @@ private fun brush2Prompt(difficulty: Difficulty): String {
         Difficulty.EASY ->
             "Be lenient (EASY level). PASS if a person is visible with a toothbrush in their mouth or held near their mouth, still brushing or finishing up. Toothpaste foam is not required."
         Difficulty.MEDIUM ->
-            "PASS only if a person is visible still brushing or finishing up: a toothbrush is in their mouth or in their hand held near their mouth, with toothpaste foam on the mouth or toothbrush."
+            "PASS only if a person is visible still brushing or finishing up: a toothbrush is in their mouth or in their hand held near their mouth. Toothpaste foam is not required."
         Difficulty.HARD ->
-            "Be strict (HARD level). PASS only if the person's face is clearly visible, a toothbrush is in their mouth or held right at the mouth, and toothpaste foam is clearly visible on the mouth or toothbrush."
+            "Be strict (HARD level). PASS only if the person's face is clearly visible and a toothbrush is in their mouth or held right at the mouth. Toothpaste foam is not required."
     }
     return "You are checking a wake-up mission from one photo taken on a phone. Mission: the person has just finished brushing their teeth for 1.5 minutes. This is photo 2 of 2.\n$criteria\n" +
         "FAIL if no person is visible, no toothbrush is visible, the toothbrush is not in or near the mouth, or the photo is too dark or blurry to tell.\n$PROMPT_FORMAT"

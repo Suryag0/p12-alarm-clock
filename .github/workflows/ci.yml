@@ -2,9 +2,10 @@ name: CI and Release
 
 # Every push to main is built, verified, versioned and published as a signed stable GitHub Release (docs/RELEASING.md).
 # Pull requests and manual runs only verify. The emulator tests run weekly and on demand.
+# P12 fork: pushes are built by "P12 Debug APK" (p12-dev-apk.yml, fast, no tests needed for install).
+# This workflow now runs on pull requests, workflow_dispatch (manual full verification incl. emulator)
+# and the weekly schedule. Release job is disabled below.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
   schedule:

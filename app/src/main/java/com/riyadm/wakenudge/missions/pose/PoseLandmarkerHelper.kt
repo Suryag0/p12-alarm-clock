@@ -78,7 +78,7 @@ internal class PoseLandmarkerHelper private constructor(private val landmarker: 
                 lastError = null
                 return it
             }.onFailure { e ->
-                errors += "asset: ${e.javaClass.simpleName}: ${e.message ?: "no message"}"
+                errors += "asset: ${e.describe()}"
             }
             runCatching {
                 val bytes = app.assets.open(MODEL_ASSET).use { it.readBytes() }
@@ -91,10 +91,23 @@ internal class PoseLandmarkerHelper private constructor(private val landmarker: 
                 lastError = null
                 return it
             }.onFailure { e ->
-                errors += "buffer: ${e.javaClass.simpleName}: ${e.message ?: "no message"}"
+                errors += "buffer: ${e.describe()}"
             }
             lastError = errors.joinToString("; ")
             return null
+        }
+
+        /** The exception and its causes, so the notice shows the real reason (e.g. a missing class inside a wrapper). */
+        private fun Throwable.describe(): String {
+            val parts = mutableListOf<String>()
+            var t: Throwable? = this
+            while (t != null && parts.size < 5) {
+                parts += "${t.javaClass.simpleName}: ${t.message ?: "no message"}"
+                val next = t.cause
+                if (next === t) break
+                t = next
+            }
+            return parts.joinToString(" <- ")
         }
 
         private fun createWith(context: Context, base: () -> BaseOptions.Builder): PoseLandmarkerHelper {

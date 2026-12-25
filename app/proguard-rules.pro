@@ -42,3 +42,7 @@
 -keep class com.google.mediapipe.** { *; }
 -keep class com.google.protobuf.** { *; }
 -dontwarn com.google.mediapipe.**
+# Flogger (used by MediaPipe's Graph static initializer) finds its backend platform class by name through reflection;
+# R8 renamed/stripped it, so Graph failed to initialize in release builds (ExceptionInInitializerError / NoClassDefFoundError).
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**

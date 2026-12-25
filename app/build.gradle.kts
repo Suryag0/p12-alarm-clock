@@ -183,6 +183,11 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             resValue("string", "app_name", "WakeNudge")
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // MediaPipe ships ~10 MB of native code per ABI; a personal phone APK only needs the phone ABIs
+            // (debug keeps all ABIs so the emulator CI still runs).
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
         }
     }
 

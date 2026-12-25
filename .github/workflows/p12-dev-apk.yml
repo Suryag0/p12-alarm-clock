@@ -1,14 +1,16 @@
-﻿name: P12 Debug APK
+﻿name: P12 Release APK
 
-# Fast per-push debug build for the fork. Full tests/lint/emulator stay in "CI and Release"
-# (pull_request, workflow_dispatch, weekly schedule).
+# Fast per-push signed release build (R8/minified => ~6 MB APK) for the fork.
+# Full tests/lint/emulator stay in "CI and Release" (ci.yml: PR, workflow_dispatch, weekly).
+# Signing key comes from repo secrets (see Keystore\README.md in the project folder, not in this repo):
+#   WAKENUDGE_KEYSTORE_BASE64, WAKENUDGE_KEYSTORE_PASSWORD, WAKENUDGE_KEY_ALIAS, WAKENUDGE_KEY_PASSWORD
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: p12-devapk-${{ github.ref }}
+  group: p12-releaseapk-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,9 +22,9 @@ defaults:
 
 jobs:
   apk:
-    name: Assemble debug APK
+    name: Assemble signed release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -33,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/${{ github.repository }}/actions/artifacts" --paginate \
-            --jq '.artifacts[] | select(.name=="p12-debug-apk") | .id' \
+            --jq '.artifacts[] | select(.name=="p12-release-apk" or .name=="p12-debug-apk") | .id' \
             | xargs -r -I{} gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/{}"
 
       - uses: actions/setup-java@v4
@@ -46,12 +48,48 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      - name: Assemble debug
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Restore signing key
+        env:
+          WAKENUDGE_KEYSTORE_BASE64: ${{ secrets.WAKENUDGE_KEYSTORE_BASE64 }}
+          WAKENUDGE_KEYSTORE_PASSWORD: ${{ secrets.WAKENUDGE_KEYSTORE_PASSWORD }}
+          WAKENUDGE_KEY_ALIAS: ${{ secrets.WAKENUDGE_KEY_ALIAS }}
+          WAKENUDGE_KEY_PASSWORD: ${{ secrets.WAKENUDGE_KEY_PASSWORD }}
+        run: |
+          missing=()
+          for name in WAKENUDGE_KEYSTORE_BASE64 WAKENUDGE_KEYSTORE_PASSWORD WAKENUDGE_KEY_ALIAS WAKENUDGE_KEY_PASSWORD; do
+            [ -n "${!name//[[:space:]]/}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error title=Signing secrets are missing::Add the repository secret(s): ${missing[*]}. See Keystore/README.md."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/wakenudge-release.p12"
+          (umask 077 && printf '%s' "$WAKENUDGE_KEYSTORE_BASE64" | base64 -d > "$keystore") \
+            || { echo "::error title=Invalid keystore secret::WAKENUDGE_KEYSTORE_BASE64 is not valid base64."; exit 1; }
+          echo "WAKENUDGE_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
 
-      - name: Upload debug APK
+      - name: Build signed release APK
+        env:
+          WAKENUDGE_KEYSTORE_PASSWORD: ${{ secrets.WAKENUDGE_KEYSTORE_PASSWORD }}
+          WAKENUDGE_KEY_ALIAS: ${{ secrets.WAKENUDGE_KEY_ALIAS }}
+          WAKENUDGE_KEY_PASSWORD: ${{ secrets.WAKENUDGE_KEY_PASSWORD }}
+          WAKENUDGE_REQUIRE_SIGNING: 'true'
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Verify the signature
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          bt=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$bt/apksigner" verify --verbose --print-certs "$apk"
+          ls -l "$apk"
+
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: p12-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: p12-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           retention-days: 3
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/wakenudge-release.p12"

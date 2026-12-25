@@ -145,7 +145,8 @@ private fun PoseMission(kind: PoseKind, config: MissionConfig, onInteraction: ()
             MissionNotice(
                 icon = Icons.Filled.NoPhotography,
                 title = stringResource(R.string.mission_pose_model_failed_title),
-                body = stringResource(R.string.mission_pose_model_failed_body),
+                body = stringResource(R.string.mission_pose_model_failed_body) +
+                    (PoseLandmarkerHelper.lastError?.let { "\n\n$it" } ?: ""),
                 modifier = Modifier.weight(1f),
                 scrollable = true,
             )

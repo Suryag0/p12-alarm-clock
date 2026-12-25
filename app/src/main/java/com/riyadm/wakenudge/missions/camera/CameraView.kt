@@ -55,6 +55,7 @@ internal fun CameraAnalysisView(
     modifier: Modifier = Modifier,
     analysisSize: Size = Size(640, 480),
     torchOn: Boolean = false,
+    preferFront: Boolean = false,
     onTorchAvailable: (Boolean) -> Unit = {},
     onUnavailable: () -> Unit = {},
     onDark: () -> Unit = {},
@@ -87,7 +88,7 @@ internal fun CameraAnalysisView(
     var camera by remember { mutableStateOf<Camera?>(null) }
     val lastFrameAt = remember { AtomicLong(SystemClock.elapsedRealtime()) }
 
-    DisposableEffect(lifecycleOwner, orientation, analysisSize) {
+    DisposableEffect(lifecycleOwner, orientation, analysisSize, preferFront) {
         val executor = Executors.newSingleThreadExecutor()
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
@@ -127,6 +128,7 @@ internal fun CameraAnalysisView(
             try {
                 val cameraProvider = providerFuture.get().also { provider = it }
                 val selector = when {
+                    preferFront && cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
                     cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
                     cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
                     else -> null

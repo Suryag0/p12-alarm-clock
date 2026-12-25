@@ -8,6 +8,7 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
+import java.nio.ByteBuffer
 
 /**
  * Thin wrapper around MediaPipe's on-device Pose Landmarker (model from assets, CPU, IMAGE mode). Everything runs
@@ -59,12 +60,45 @@ internal class PoseLandmarkerHelper private constructor(private val landmarker: 
         const val MODEL_ASSET = "pose_landmarker_lite.task"
         const val MIN_INTERVAL_MS = 120L
 
-        /** Loads the bundled model; returns null (never throws) when the model or native library cannot be loaded. */
-        fun create(context: Context): PoseLandmarkerHelper? = runCatching {
-            val baseOptions = BaseOptions.builder()
-                .setModelAssetPath(MODEL_ASSET)
-                .setDelegate(Delegate.CPU)
-                .build()
+        /** Why the last [create] failed, for the notice shown when the model cannot be loaded; null when it worked. */
+        @Volatile var lastError: String? = null
+            private set
+
+        /**
+         * Loads the bundled model; returns null (never throws) when the model or native library cannot be loaded.
+         * First tries the asset path; if that fails (for example a compressed asset the native loader cannot open), reads
+         * the asset into a direct buffer and hands that to MediaPipe instead.
+         */
+        fun create(context: Context): PoseLandmarkerHelper? {
+            val app = context.applicationContext ?: context
+            val errors = mutableListOf<String>()
+            runCatching {
+                createWith(app) { BaseOptions.builder().setModelAssetPath(MODEL_ASSET) }
+            }.onSuccess {
+                lastError = null
+                return it
+            }.onFailure { e ->
+                errors += "asset: ${e.javaClass.simpleName}: ${e.message ?: "no message"}"
+            }
+            runCatching {
+                val bytes = app.assets.open(MODEL_ASSET).use { it.readBytes() }
+                val buffer = ByteBuffer.allocateDirect(bytes.size).also {
+                    it.put(bytes)
+                    it.rewind()
+                }
+                createWith(app) { BaseOptions.builder().setModelAssetBuffer(buffer) }
+            }.onSuccess {
+                lastError = null
+                return it
+            }.onFailure { e ->
+                errors += "buffer: ${e.javaClass.simpleName}: ${e.message ?: "no message"}"
+            }
+            lastError = errors.joinToString("; ")
+            return null
+        }
+
+        private fun createWith(context: Context, base: () -> BaseOptions.Builder): PoseLandmarkerHelper {
+            val baseOptions = base().setDelegate(Delegate.CPU).build()
             val options = PoseLandmarker.PoseLandmarkerOptions.builder()
                 .setBaseOptions(baseOptions)
                 .setRunningMode(RunningMode.IMAGE)
@@ -73,7 +107,7 @@ internal class PoseLandmarkerHelper private constructor(private val landmarker: 
                 .setMinPosePresenceConfidence(0.5f)
                 .setMinTrackingConfidence(0.5f)
                 .build()
-            PoseLandmarkerHelper(PoseLandmarker.createFromOptions(context.applicationContext ?: context, options))
-        }.getOrNull()
+            return PoseLandmarkerHelper(PoseLandmarker.createFromOptions(context, options))
+        }
     }
 }

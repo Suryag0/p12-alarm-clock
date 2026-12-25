@@ -196,6 +196,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    androidResources {
+        // MediaPipe opens the pose model through AssetManager.openFd, which fails on compressed assets.
+        noCompress += listOf("task", "tflite")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

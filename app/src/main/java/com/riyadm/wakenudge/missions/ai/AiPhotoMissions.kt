@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.riyadm.wakenudge.R
 import com.riyadm.wakenudge.ai.AiVisionClient
 import com.riyadm.wakenudge.domain.model.AppSettings
+import com.riyadm.wakenudge.domain.model.Difficulty
 import com.riyadm.wakenudge.domain.model.MissionConfig
 import com.riyadm.wakenudge.domain.repository.SettingsRepository
 import com.riyadm.wakenudge.missions.FallbackReason
@@ -112,26 +113,47 @@ private fun aiSettings(context: android.content.Context): SettingsRepository =
 private const val PROMPT_FORMAT = "Reply with ONLY a JSON object, no markdown and no extra text, in exactly this format: " +
     "{\"pass\": true, \"reason\": \"short reason (max 15 words)\"}. Set pass to false when it fails."
 
-private val PROMPT_BED = """
-You are checking a wake-up mission from one photo taken on a phone. Mission: the person has made their bed.
-PASS only if the bed is clearly made: the blanket, duvet or sheet is pulled up and covers the mattress neatly, and there are no clothes, bottles, phones, bags or other loose items lying on the bed.
-FAIL if the bed is unmade, the blanket is bunched up or pushed aside, the mattress or sheets are exposed, loose items are lying on the bed, or no bed is clearly visible.
-$PROMPT_FORMAT
-""".trim()
+/** EASY is lenient, MEDIUM is the normal bar, HARD is strict; the mission's difficulty picks the wording. */
+private fun bedPrompt(difficulty: Difficulty): String {
+    val criteria = when (difficulty) {
+        Difficulty.EASY ->
+            "Be lenient (EASY level). PASS if a bed is visible and mostly made: the blanket, duvet or sheet is spread over most of the mattress. A few wrinkles, or one or two small items like a phone or a pillow out of place, are okay.\n" +
+                "FAIL if the bed is clearly unmade (blanket bunched up or pushed aside, mattress or sheets exposed over a large area), loose items cover a big part of the bed, or no bed is clearly visible."
+        Difficulty.MEDIUM ->
+            "PASS only if the bed is clearly made: the blanket, duvet or sheet is pulled up and covers the mattress neatly, and there are no clothes, bottles, phones, bags or other loose items lying on the bed.\n" +
+                "FAIL if the bed is unmade, the blanket is bunched up or pushed aside, the mattress or sheets are exposed, loose items are lying on the bed, or no bed is clearly visible."
+        Difficulty.HARD ->
+            "Be strict (HARD level). PASS only if the bed is neatly made: the blanket or duvet is pulled up smoothly and covers the whole mattress, pillows are arranged, the sheet is not exposed, and there are no clothes, bottles, phones, bags or other loose items on the bed.\n" +
+                "FAIL if the blanket is wrinkled, bunched up or partly off, the mattress or sheets are exposed, the pillows are messy, any loose item is on the bed, or no bed is clearly visible."
+    }
+    return "You are checking a wake-up mission from one photo taken on a phone. Mission: the person has made their bed.\n$criteria\n$PROMPT_FORMAT"
+}
 
-private val PROMPT_BRUSH_1 = """
-You are checking a wake-up mission from one photo taken on a phone. Mission: the person is brushing their teeth right now. This is photo 1 of 2, taken at the start of a 1.5-minute brush.
-PASS only if a person is visible with a toothbrush in their mouth or held at their mouth, with toothpaste foam visible on the mouth or toothbrush (or clearly brushing).
-FAIL if no person is visible, no toothbrush is visible, the toothbrush is not in or near the mouth, or the photo is too dark or blurry to tell.
-$PROMPT_FORMAT
-""".trim()
+private fun brush1Prompt(difficulty: Difficulty): String {
+    val criteria = when (difficulty) {
+        Difficulty.EASY ->
+            "Be lenient (EASY level). PASS if a person is visible and a toothbrush is in their mouth or held near their mouth. Toothpaste foam is not required, and the photo may be a little blurry or dark."
+        Difficulty.MEDIUM ->
+            "PASS only if a person is visible with a toothbrush in their mouth or held at their mouth, with toothpaste foam visible on the mouth or toothbrush (or clearly brushing)."
+        Difficulty.HARD ->
+            "Be strict (HARD level). PASS only if the person's face is clearly visible, a toothbrush is clearly in their mouth, and toothpaste foam is clearly visible on the mouth or toothbrush."
+    }
+    return "You are checking a wake-up mission from one photo taken on a phone. Mission: the person is brushing their teeth right now. This is photo 1 of 2, taken at the start of a 1.5-minute brush.\n$criteria\n" +
+        "FAIL if no person is visible, no toothbrush is visible, the toothbrush is not in or near the mouth, or the photo is too dark or blurry to tell.\n$PROMPT_FORMAT"
+}
 
-private val PROMPT_BRUSH_2 = """
-You are checking a wake-up mission from one photo taken on a phone. Mission: the person has just finished brushing their teeth for 1.5 minutes. This is photo 2 of 2.
-PASS only if a person is visible still brushing or finishing up: a toothbrush is in their mouth or in their hand held near their mouth, with toothpaste foam on the mouth or toothbrush.
-FAIL if no person is visible, no toothbrush is visible, the toothbrush is not in or near the mouth, or the photo is too dark or blurry to tell.
-$PROMPT_FORMAT
-""".trim()
+private fun brush2Prompt(difficulty: Difficulty): String {
+    val criteria = when (difficulty) {
+        Difficulty.EASY ->
+            "Be lenient (EASY level). PASS if a person is visible with a toothbrush in their mouth or held near their mouth, still brushing or finishing up. Toothpaste foam is not required."
+        Difficulty.MEDIUM ->
+            "PASS only if a person is visible still brushing or finishing up: a toothbrush is in their mouth or in their hand held near their mouth, with toothpaste foam on the mouth or toothbrush."
+        Difficulty.HARD ->
+            "Be strict (HARD level). PASS only if the person's face is clearly visible, a toothbrush is in their mouth or held right at the mouth, and toothpaste foam is clearly visible on the mouth or toothbrush."
+    }
+    return "You are checking a wake-up mission from one photo taken on a phone. Mission: the person has just finished brushing their teeth for 1.5 minutes. This is photo 2 of 2.\n$criteria\n" +
+        "FAIL if no person is visible, no toothbrush is visible, the toothbrush is not in or near the mouth, or the photo is too dark or blurry to tell.\n$PROMPT_FORMAT"
+}
 
 // ---- mission definitions -----------------------------------------------------------------------------------------
 
@@ -146,28 +168,31 @@ private data class AiStep(
     val verifyPrompt: String,
     /** Countdown started after this step passes (brush teeth); null = go straight to the next step / done. */
     val timerMs: Long? = null,
+    /** Brush teeth is shot in the bathroom mirror / at the face, so it uses the front camera; the bed uses the back. */
+    val frontCamera: Boolean = false,
 )
 
-private val BedSteps = listOf(
+private fun bedSteps(difficulty: Difficulty) = listOf(
     AiStep(
         promptTitle = R.string.mission_ai_bed_prompt,
         promptBody = R.string.mission_ai_bed_hint,
         checkingText = R.string.mission_ai_checking,
         failTitle = R.string.mission_ai_bed_fail_title,
         retakeLabel = R.string.mission_ai_retake,
-        verifyPrompt = PROMPT_BED,
+        verifyPrompt = bedPrompt(difficulty),
     ),
 )
 
-private val BrushSteps = listOf(
+private fun brushSteps(difficulty: Difficulty) = listOf(
     AiStep(
         promptTitle = R.string.mission_ai_brush_step1_prompt,
         promptBody = R.string.mission_ai_brush_step1_hint,
         checkingText = R.string.mission_ai_checking_photo1,
         failTitle = R.string.mission_ai_brush_step1_fail_title,
         retakeLabel = R.string.mission_ai_retake_photo1,
-        verifyPrompt = PROMPT_BRUSH_1,
+        verifyPrompt = brush1Prompt(difficulty),
         timerMs = BRUSH_TIMER_MS,
+        frontCamera = true,
     ),
     AiStep(
         promptTitle = R.string.mission_ai_brush_step2_prompt,
@@ -175,19 +200,24 @@ private val BrushSteps = listOf(
         checkingText = R.string.mission_ai_checking_photo2,
         failTitle = R.string.mission_ai_brush_step2_fail_title,
         retakeLabel = R.string.mission_ai_retake_photo2,
-        verifyPrompt = PROMPT_BRUSH_2,
+        verifyPrompt = brush2Prompt(difficulty),
+        frontCamera = true,
     ),
 )
 
-/** Bed made: one photo, AI checks the bed is made. */
+/** Bed made: one photo, AI checks the bed is made (prompt follows the mission's difficulty). */
 @Composable
-internal fun AiBedMission(config: MissionConfig, onInteraction: () -> Unit, onComplete: () -> Unit) =
-    AiPhotoMission(BedSteps, onInteraction, onComplete)
+internal fun AiBedMission(config: MissionConfig, onInteraction: () -> Unit, onComplete: () -> Unit) {
+    val steps = remember(config.difficulty) { bedSteps(config.difficulty) }
+    AiPhotoMission(steps, onInteraction, onComplete)
+}
 
-/** Brush teeth: photo 1 -> AI check -> 1.5-minute timer -> photo 2 -> AI check. */
+/** Brush teeth: front-camera photo 1 -> AI check -> 1.5-minute timer -> front-camera photo 2 -> AI check. */
 @Composable
-internal fun AiBrushMission(config: MissionConfig, onInteraction: () -> Unit, onComplete: () -> Unit) =
-    AiPhotoMission(BrushSteps, onInteraction, onComplete)
+internal fun AiBrushMission(config: MissionConfig, onInteraction: () -> Unit, onComplete: () -> Unit) {
+    val steps = remember(config.difficulty) { brushSteps(config.difficulty) }
+    AiPhotoMission(steps, onInteraction, onComplete)
+}
 
 /**
  * Shared flow for the AI photo missions. Nothing passes without a positive verdict from the configured endpoint: a
@@ -371,6 +401,7 @@ private fun AiPhotoMission(steps: List<AiStep>, onInteraction: () -> Unit, onCom
                                     modifier = Modifier.fillMaxSize(),
                                     analysisSize = Size(960, 720),
                                     torchOn = torchOn,
+                                    preferFront = activeStep.frontCamera,
                                     onTorchAvailable = { torchAvailable = it },
                                     onUnavailable = { cameraFailed = true },
                                     onDark = { cameraProblem = FallbackReason.CAMERA_DARK; cameraFailed = true },

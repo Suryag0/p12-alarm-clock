@@ -1,0 +1,954 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 8,
+    "identityHash": "7ee955ae674ecdc21fd1dd20dd929afa",
+    "entities": [
+      {
+        "tableName": "alarms",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `label` TEXT NOT NULL, `hour` INTEGER NOT NULL, `minute` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `repeatDaysMask` INTEGER NOT NULL, `oneTimeEpochDay` INTEGER, `groupId` INTEGER, `missionsJson` TEXT NOT NULL, `snoozeMissionsJson` TEXT NOT NULL, `skipEpochDay` INTEGER, `respectExceptions` INTEGER NOT NULL, `ignoreVacation` INTEGER NOT NULL, `upcomingNoticeMinutes` INTEGER NOT NULL, `deleteAfterUse` INTEGER NOT NULL, `afterDismissApp` TEXT, `ringBackground` TEXT, `repeatEveryWeeks` INTEGER NOT NULL, `cycleOnDays` INTEGER NOT NULL, `cycleOffDays` INTEGER NOT NULL, `repeatAnchorEpochDay` INTEGER, `repeatMonthDay` INTEGER NOT NULL, `repeatNthWeekday` INTEGER NOT NULL, `repeatNthDay` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `snd_mode` TEXT NOT NULL, `snd_source` TEXT NOT NULL, `snd_bundledId` TEXT NOT NULL, `snd_uri` TEXT, `snd_playlist` TEXT NOT NULL, `snd_randomPool` TEXT NOT NULL, `vol_level` INTEGER NOT NULL, `vol_rampSeconds` INTEGER NOT NULL, `vol_rampStartPercent` INTEGER NOT NULL, `vol_extraLoud` INTEGER NOT NULL, `vol_extraLoudPercent` INTEGER NOT NULL, `vol_useMaxSystemVolume` INTEGER NOT NULL, `vol_escalateWhenIgnored` INTEGER NOT NULL, `vib_enabled` INTEGER NOT NULL, `vib_pattern` TEXT NOT NULL, `vib_strength` INTEGER NOT NULL, `vib_customTimings` TEXT NOT NULL, `snz_enabled` INTEGER NOT NULL, `snz_minutes` INTEGER NOT NULL, `snz_maxCount` INTEGER NOT NULL, `snz_decreasing` INTEGER NOT NULL, `snz_decreaseStepMinutes` INTEGER NOT NULL, `voc_enabled` INTEGER NOT NULL, `voc_announceTime` INTEGER NOT NULL, `voc_announceLabel` INTEGER NOT NULL, `voc_repeatSeconds` INTEGER NOT NULL, `sun_enabled` INTEGER NOT NULL, `sun_leadMinutes` INTEGER NOT NULL, `wc_enabled` INTEGER NOT NULL, `wc_delayMinutes` INTEGER NOT NULL, `wc_responseSeconds` INTEGER NOT NULL, `wc_maxChecks` INTEGER NOT NULL, `wc_maxReRings` INTEGER NOT NULL, `wc_requireProof` INTEGER NOT NULL, `ao_holdToDismissSeconds` INTEGER NOT NULL, `ao_backupEnabled` INTEGER NOT NULL, `ao_backupDelayMinutes` INTEGER NOT NULL, `ao_backupCount` INTEGER NOT NULL, `ao_editLockMinutes` INTEGER NOT NULL, `ao_ringTimeoutMinutes` INTEGER NOT NULL, `ao_emergencyStopEnabled` INTEGER NOT NULL, `ao_volumeFloorPercent` INTEGER NOT NULL, `ao_volumeKeyAction` TEXT NOT NULL, `ao_returnToAlarm` INTEGER NOT NULL, `ao_forceReturn` INTEGER NOT NULL, `ao_muteBudget` INTEGER NOT NULL, `ao_muteSeconds` INTEGER NOT NULL, `ao_wayOutDelayMinutes` INTEGER NOT NULL, `ao_wayOutCount` INTEGER NOT NULL, `ao_fallbackCount` INTEGER NOT NULL, `ao_calmOnlyOnProgress` INTEGER NOT NULL, `ao_resumeWindowMinutes` INTEGER NOT NULL, `ao_lockOverrideMission` INTEGER NOT NULL, `ao_powerGuard` INTEGER NOT NULL, `ao_fullBrightness` INTEGER NOT NULL, `ao_forceSpeaker` INTEGER NOT NULL, `ao_torchWhenIgnored` INTEGER NOT NULL, `ao_maxResumes` INTEGER NOT NULL, `ao_rotateMissions` INTEGER NOT NULL, `ao_wayOutRemoved` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hour",
+            "columnName": "hour",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "minute",
+            "columnName": "minute",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatDaysMask",
+            "columnName": "repeatDaysMask",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "oneTimeEpochDay",
+            "columnName": "oneTimeEpochDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "groupId",
+            "columnName": "groupId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "missionsJson",
+            "columnName": "missionsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoozeMissionsJson",
+            "columnName": "snoozeMissionsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skipEpochDay",
+            "columnName": "skipEpochDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "respectExceptions",
+            "columnName": "respectExceptions",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ignoreVacation",
+            "columnName": "ignoreVacation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "upcomingNoticeMinutes",
+            "columnName": "upcomingNoticeMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deleteAfterUse",
+            "columnName": "deleteAfterUse",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "afterDismissApp",
+            "columnName": "afterDismissApp",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ringBackground",
+            "columnName": "ringBackground",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "repeatEveryWeeks",
+            "columnName": "repeatEveryWeeks",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cycleOnDays",
+            "columnName": "cycleOnDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cycleOffDays",
+            "columnName": "cycleOffDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatAnchorEpochDay",
+            "columnName": "repeatAnchorEpochDay",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "repeatMonthDay",
+            "columnName": "repeatMonthDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatNthWeekday",
+            "columnName": "repeatNthWeekday",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "repeatNthDay",
+            "columnName": "repeatNthDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sound.mode",
+            "columnName": "snd_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sound.source",
+            "columnName": "snd_source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sound.bundledId",
+            "columnName": "snd_bundledId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sound.uri",
+            "columnName": "snd_uri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sound.playlist",
+            "columnName": "snd_playlist",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sound.randomPool",
+            "columnName": "snd_randomPool",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "volume.level",
+            "columnName": "vol_level",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "volume.rampSeconds",
+            "columnName": "vol_rampSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "volume.rampStartPercent",
+            "columnName": "vol_rampStartPercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "volume.extraLoud",
+            "columnName": "vol_extraLoud",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "volume.extraLoudPercent",
+            "columnName": "vol_extraLoudPercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "volume.useMaxSystemVolume",
+            "columnName": "vol_useMaxSystemVolume",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "volume.escalateWhenIgnored",
+            "columnName": "vol_escalateWhenIgnored",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vibration.enabled",
+            "columnName": "vib_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vibration.pattern",
+            "columnName": "vib_pattern",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vibration.strength",
+            "columnName": "vib_strength",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vibration.customTimings",
+            "columnName": "vib_customTimings",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snooze.enabled",
+            "columnName": "snz_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snooze.minutes",
+            "columnName": "snz_minutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snooze.maxCount",
+            "columnName": "snz_maxCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snooze.decreasing",
+            "columnName": "snz_decreasing",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snooze.decreaseStepMinutes",
+            "columnName": "snz_decreaseStepMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "voice.enabled",
+            "columnName": "voc_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "voice.announceTime",
+            "columnName": "voc_announceTime",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "voice.announceLabel",
+            "columnName": "voc_announceLabel",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "voice.repeatSeconds",
+            "columnName": "voc_repeatSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sunrise.enabled",
+            "columnName": "sun_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sunrise.leadMinutes",
+            "columnName": "sun_leadMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wakeCheck.enabled",
+            "columnName": "wc_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wakeCheck.delayMinutes",
+            "columnName": "wc_delayMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wakeCheck.responseSeconds",
+            "columnName": "wc_responseSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wakeCheck.maxChecks",
+            "columnName": "wc_maxChecks",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wakeCheck.maxReRings",
+            "columnName": "wc_maxReRings",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wakeCheck.requireProof",
+            "columnName": "wc_requireProof",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.holdToDismissSeconds",
+            "columnName": "ao_holdToDismissSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.backupEnabled",
+            "columnName": "ao_backupEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.backupDelayMinutes",
+            "columnName": "ao_backupDelayMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.backupCount",
+            "columnName": "ao_backupCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.editLockMinutes",
+            "columnName": "ao_editLockMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.ringTimeoutMinutes",
+            "columnName": "ao_ringTimeoutMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.emergencyStopEnabled",
+            "columnName": "ao_emergencyStopEnabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.volumeFloorPercent",
+            "columnName": "ao_volumeFloorPercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.volumeKeyAction",
+            "columnName": "ao_volumeKeyAction",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.returnToAlarm",
+            "columnName": "ao_returnToAlarm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.forceReturn",
+            "columnName": "ao_forceReturn",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.muteBudget",
+            "columnName": "ao_muteBudget",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.muteSeconds",
+            "columnName": "ao_muteSeconds",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.wayOutDelayMinutes",
+            "columnName": "ao_wayOutDelayMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.wayOutCount",
+            "columnName": "ao_wayOutCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.fallbackCount",
+            "columnName": "ao_fallbackCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.calmOnlyOnProgress",
+            "columnName": "ao_calmOnlyOnProgress",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.resumeWindowMinutes",
+            "columnName": "ao_resumeWindowMinutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.lockOverrideMission",
+            "columnName": "ao_lockOverrideMission",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.powerGuard",
+            "columnName": "ao_powerGuard",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.fullBrightness",
+            "columnName": "ao_fullBrightness",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.forceSpeaker",
+            "columnName": "ao_forceSpeaker",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.torchWhenIgnored",
+            "columnName": "ao_torchWhenIgnored",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.maxResumes",
+            "columnName": "ao_maxResumes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.rotateMissions",
+            "columnName": "ao_rotateMissions",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "antiOversleep.wayOutRemoved",
+            "columnName": "ao_wayOutRemoved",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_alarms_groupId",
+            "unique": false,
+            "columnNames": [
+              "groupId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alarms_groupId` ON `${TABLE_NAME}` (`groupId`)"
+          }
+        ]
+      },
+      {
+        "tableName": "alarm_groups",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `enabled` INTEGER NOT NULL, `accent` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "enabled",
+            "columnName": "enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accent",
+            "columnName": "accent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "alarm_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `alarmId` INTEGER NOT NULL, `label` TEXT NOT NULL, `scheduledAt` INTEGER NOT NULL, `firedAt` INTEGER NOT NULL, `endedAt` INTEGER, `outcome` TEXT NOT NULL, `snoozeCount` INTEGER NOT NULL, `missionsDone` INTEGER NOT NULL, `missionsTotal` INTEGER NOT NULL, `backupFired` INTEGER NOT NULL, `wakeCheck` TEXT NOT NULL, `wakeCheckReRings` INTEGER NOT NULL, `snoozeUntil` INTEGER NOT NULL, `pendingBackups` TEXT NOT NULL, `fallbackUsed` INTEGER NOT NULL, `pauses` INTEGER NOT NULL, `resumes` INTEGER NOT NULL, `pullBacks` INTEGER NOT NULL, `mutesUsed` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alarmId",
+            "columnName": "alarmId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduledAt",
+            "columnName": "scheduledAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firedAt",
+            "columnName": "firedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endedAt",
+            "columnName": "endedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "outcome",
+            "columnName": "outcome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoozeCount",
+            "columnName": "snoozeCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missionsDone",
+            "columnName": "missionsDone",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missionsTotal",
+            "columnName": "missionsTotal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backupFired",
+            "columnName": "backupFired",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wakeCheck",
+            "columnName": "wakeCheck",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wakeCheckReRings",
+            "columnName": "wakeCheckReRings",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoozeUntil",
+            "columnName": "snoozeUntil",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pendingBackups",
+            "columnName": "pendingBackups",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fallbackUsed",
+            "columnName": "fallbackUsed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pauses",
+            "columnName": "pauses",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resumes",
+            "columnName": "resumes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pullBacks",
+            "columnName": "pullBacks",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mutesUsed",
+            "columnName": "mutesUsed",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_alarm_events_alarmId_scheduledAt",
+            "unique": false,
+            "columnNames": [
+              "alarmId",
+              "scheduledAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alarm_events_alarmId_scheduledAt` ON `${TABLE_NAME}` (`alarmId`, `scheduledAt`)"
+          },
+          {
+            "name": "index_alarm_events_firedAt",
+            "unique": false,
+            "columnNames": [
+              "firedAt"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alarm_events_firedAt` ON `${TABLE_NAME}` (`firedAt`)"
+          }
+        ]
+      },
+      {
+        "tableName": "timers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `label` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `state` TEXT NOT NULL, `endsAtMillis` INTEGER NOT NULL, `remainingMs` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "durationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endsAtMillis",
+            "columnName": "endsAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remainingMs",
+            "columnName": "remainingMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "world_clocks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`zoneId` TEXT NOT NULL, `label` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, PRIMARY KEY(`zoneId`))",
+        "fields": [
+          {
+            "fieldPath": "zoneId",
+            "columnName": "zoneId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sortOrder",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "zoneId"
+          ]
+        }
+      },
+      {
+        "tableName": "exception_dates",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`epochDay` INTEGER NOT NULL, `label` TEXT NOT NULL, PRIMARY KEY(`epochDay`))",
+        "fields": [
+          {
+            "fieldPath": "epochDay",
+            "columnName": "epochDay",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "epochDay"
+          ]
+        }
+      },
+      {
+        "tableName": "wake_checks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`alarmId` INTEGER NOT NULL, `eventId` INTEGER NOT NULL, `phase` TEXT NOT NULL, `promptAt` INTEGER NOT NULL, `deadlineAt` INTEGER NOT NULL, `checksDone` INTEGER NOT NULL, `reRings` INTEGER NOT NULL, PRIMARY KEY(`alarmId`))",
+        "fields": [
+          {
+            "fieldPath": "alarmId",
+            "columnName": "alarmId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "eventId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "phase",
+            "columnName": "phase",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "promptAt",
+            "columnName": "promptAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deadlineAt",
+            "columnName": "deadlineAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "checksDone",
+            "columnName": "checksDone",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reRings",
+            "columnName": "reRings",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "alarmId"
+          ]
+        }
+      },
+      {
+        "tableName": "diagnostics",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `level` TEXT NOT NULL, `tag` TEXT NOT NULL, `message` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "level",
+            "columnName": "level",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tag",
+            "columnName": "tag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "message",
+            "columnName": "message",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_diagnostics_timestamp",
+            "unique": false,
+            "columnNames": [
+              "timestamp"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_diagnostics_timestamp` ON `${TABLE_NAME}` (`timestamp`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7ee955ae674ecdc21fd1dd20dd929afa')"
+    ]
+  }
+}

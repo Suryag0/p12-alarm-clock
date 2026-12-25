@@ -26,6 +26,12 @@ data class Alarm(
     val cycleOffDays: Int = 0,
     /** The first day of the pattern ("Starting", "First day on"), or null for a plain weekly alarm. */
     val repeatAnchorEpochDay: Long? = null,
+    /** P12: "every month on day N" (1 to 31); 0 = not a monthly alarm. A short month rings on its last day. */
+    val repeatMonthDay: Int = 0,
+    /** P12: "every month on the Nth weekday": 1 to 4, or 5 for the last one; 0 = not this pattern. */
+    val repeatNthWeekday: Int = 0,
+    /** P12: the weekday of the Nth-weekday pattern (ISO value 1 = Monday .. 7 = Sunday); 0 = not this pattern. */
+    val repeatNthDay: Int = 0,
     val groupId: Long? = null,
     val sound: SoundSettings = SoundSettings(),
     val volume: VolumeSettings = VolumeSettings(),

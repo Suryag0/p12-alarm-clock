@@ -47,6 +47,8 @@ internal class SurfaceText(
 
     fun shortWeekday(day: DayOfWeek): String = day.getDisplayName(TextStyle.SHORT, locale)
 
+    fun fullWeekday(day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL, locale)
+
     /** "Wed, 12 Nov" in the order and punctuation of the user's locale. */
     fun date(date: LocalDate): String = runCatching {
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEMMMd"), locale).format(date)
@@ -73,7 +75,20 @@ internal class SurfaceText(
         is RepeatSummary.EveryWeeks ->
             context.resources.getQuantityString(R.plurals.repeat_summary_weeks, summary.weeks, summary.weeks, repeat(summary.days))
         is RepeatSummary.Cycle -> context.resources.getQuantityString(R.plurals.repeat_summary_cycle, summary.on, summary.on, summary.off)
+        is RepeatSummary.MonthlyDay -> context.getString(R.string.widget_repeat_monthly_day, summary.day)
+        is RepeatSummary.NthWeekday -> context.getString(R.string.widget_repeat_monthly_nth, ordinal(summary.nth), fullWeekday(summary.day))
     }
+
+    /** Capitalised ordinal word for the Nth-weekday summary: "First", "Second", "Third", "Fourth", "Last". */
+    fun ordinal(nth: Int): String = context.getString(
+        when (nth) {
+            1 -> R.string.repeat_ordinal_first
+            2 -> R.string.repeat_ordinal_second
+            3 -> R.string.repeat_ordinal_third
+            4 -> R.string.repeat_ordinal_fourth
+            else -> R.string.repeat_ordinal_last
+        },
+    ).replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
 
     fun describe(outlook: AlarmOutlook, today: LocalDate): NextAlarmTexts {
         val next = outlook.next

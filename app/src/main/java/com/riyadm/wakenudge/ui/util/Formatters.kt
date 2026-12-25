@@ -35,6 +35,28 @@ object Formatters {
         }
     }
 
+    /** The Nth weekday of a month, 5 meaning the last one. */
+    fun nthOrdinal(context: Context, nth: Int): String = context.getString(
+        when (nth) {
+            1 -> R.string.repeat_ordinal_first
+            2 -> R.string.repeat_ordinal_second
+            3 -> R.string.repeat_ordinal_third
+            4 -> R.string.repeat_ordinal_fourth
+            else -> R.string.repeat_ordinal_last
+        },
+    )
+
+    /** E.g. "last Sunday": the ordinal ("last") followed by the weekday's full name in the locale. */
+    fun nthWeekdayText(context: Context, nth: Int, day: DayOfWeek, locale: Locale = Locale.getDefault()): String =
+        nthOrdinal(context, nth) + " " + day.getDisplayName(TextStyle.FULL, locale)
+
+    /** "Every month on day 15" / "Every month on the last Sunday". */
+    fun monthlySummary(context: Context, pattern: RepeatRule.Pattern, locale: Locale = Locale.getDefault()): String? = when (pattern) {
+        is RepeatRule.Pattern.MonthlyDay -> context.getString(R.string.repeat_summary_monthly_day, pattern.day)
+        is RepeatRule.Pattern.NthWeekday -> context.getString(R.string.repeat_summary_monthly_nth, nthOrdinal(context, pattern.nth), pattern.day.getDisplayName(TextStyle.FULL, locale))
+        else -> null
+    }
+
     /** Short summary of when an alarm repeats, ordered from the user's first day of the week. */
     fun repeatSummary(context: Context, alarm: Alarm, firstDay: DayOfWeek, locale: Locale = Locale.getDefault()): String {
         val days = weekdaySummary(context, alarm, firstDay, locale)
@@ -44,6 +66,9 @@ object Formatters {
             is RepeatRule.Pattern.EveryWeeks ->
                 context.resources.getQuantityString(R.plurals.repeat_summary_weeks, pattern.weeks, pattern.weeks, days)
             is RepeatRule.Pattern.Cycle -> context.resources.getQuantityString(R.plurals.repeat_summary_cycle, pattern.on, pattern.on, pattern.off)
+            is RepeatRule.Pattern.MonthlyDay -> context.getString(R.string.repeat_summary_monthly_day, pattern.day)
+            is RepeatRule.Pattern.NthWeekday ->
+                context.getString(R.string.repeat_summary_monthly_nth, nthOrdinal(context, pattern.nth), pattern.day.getDisplayName(TextStyle.FULL, locale))
         }
     }
 

@@ -4,6 +4,7 @@ import com.riyadm.wakenudge.domain.model.Alarm
 import com.riyadm.wakenudge.domain.model.VacationMode
 import com.riyadm.wakenudge.domain.scheduling.NextTriggerCalculator
 import com.riyadm.wakenudge.domain.scheduling.NextTriggerCalculator.Suppression
+import com.riyadm.wakenudge.domain.scheduling.RepeatRule
 import com.riyadm.wakenudge.domain.scheduling.SchedulingContext
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -314,5 +315,32 @@ class NextTriggerCalculatorTest {
     @Test fun `a one-time alarm ignores stray pattern fields`() {
         val once = alarm { copy(repeatEveryWeeks = 2, cycleOnDays = 3, cycleOffDays = 3, repeatAnchorEpochDay = LocalDate.of(2027, 6, 1).toEpochDay()) }
         assertEquals(at(2026, 12, 7, 7, 0), calc.next(once, at(2026, 12, 7, 6, 0)))
+    }
+
+    private fun monthly(day: Int) = Alarm(repeatDaysMask = Alarm.EVERY_DAY_MASK, repeatMonthDay = day)
+    private fun nth(nth: Int, day: DayOfWeek) = Alarm(repeatDaysMask = Alarm.EVERY_DAY_MASK, repeatNthWeekday = nth, repeatNthDay = day.value)
+
+    @Test fun `monthly on day 31 rings on the last day of February and April`() {
+        val a = monthly(31)
+        assertEquals(at(2027, 2, 28, 7, 0), calc.next(a, at(2027, 2, 1, 6, 0)))
+        assertEquals(at(2027, 3, 31, 7, 0), calc.next(a, at(2027, 3, 1, 6, 0)))
+        assertEquals(at(2027, 4, 30, 7, 0), calc.next(a, at(2027, 4, 1, 6, 0)))
+        // Ring time already passed today: next month.
+        assertEquals(at(2027, 3, 31, 7, 0), calc.next(a, at(2027, 2, 28, 7, 30)))
+    }
+
+    @Test fun `monthly on the last Sunday and the second Saturday`() {
+        val lastSunday = nth(RepeatRule.LAST_NTH, DayOfWeek.SUNDAY)
+        assertEquals(at(2027, 1, 31, 7, 0), calc.next(lastSunday, at(2027, 1, 1, 6, 0)))
+        assertEquals(at(2027, 2, 28, 7, 0), calc.next(lastSunday, at(2027, 1, 31, 8, 0)))
+        val secondSaturday = nth(2, DayOfWeek.SATURDAY)
+        assertEquals(at(2027, 1, 9, 7, 0), calc.next(secondSaturday, at(2027, 1, 1, 6, 0)))
+        assertEquals(listOf(9, 13, 13), calc.upcoming(secondSaturday, at(2027, 1, 1, 6, 0), count = 3).map { it.dayOfMonth })
+    }
+
+    @Test fun `monthly patterns ignore the weekday mask`() {
+        // 2027-05-15 is a Saturday; a stray Monday-only mask must not hide it.
+        val onlyMondays = alarm { copy(repeatDaysMask = Alarm.maskOf(listOf(DayOfWeek.MONDAY)), repeatMonthDay = 15) }
+        assertEquals(at(2027, 5, 15, 7, 0), calc.next(onlyMondays, at(2027, 5, 1, 6, 0)))
     }
 }

@@ -221,7 +221,9 @@ fun AlarmEditScreen(
             item {
                 ScheduleCard(
                     alarm, firstDay, enabled, update, state.upcoming,
-                    onEveryWeeks = viewModel::setRepeatEveryWeeks, onCycle = viewModel::setCycle, onStart = viewModel::setRepeatStart,
+                    onEveryWeeks = viewModel::setRepeatEveryWeeks, onCycle = viewModel::setCycle,
+                    onMonthlyDay = viewModel::setMonthlyDay, onNthWeekday = viewModel::setNthWeekday,
+                    onStart = viewModel::setRepeatStart,
                 )
             }
             item(key = "how-hard") {
@@ -436,6 +438,8 @@ private fun ScheduleCard(
     upcoming: List<java.time.ZonedDateTime>,
     onEveryWeeks: (Int) -> Unit,
     onCycle: (Int, Int) -> Unit,
+    onMonthlyDay: (Int) -> Unit,
+    onNthWeekday: (Int, DayOfWeek) -> Unit,
     onStart: (LocalDate) -> Unit,
 ) {
     val haptics = LocalWakeHaptics.current
@@ -447,9 +451,11 @@ private fun ScheduleCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.edit_repeat), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            // Days on, days off uses every day, so the weekday chips and presets would only mislead; the Pattern row leads back.
-            val cycle = RepeatRule.of(alarm) is RepeatRule.Pattern.Cycle
-            if (!cycle) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            // Cycle and monthly patterns pick their own days, so the weekday chips and presets would only mislead;
+            // the Pattern row leads back.
+            val pattern = RepeatRule.of(alarm)
+            val ownDays = pattern is RepeatRule.Pattern.Cycle || pattern is RepeatRule.Pattern.MonthlyDay || pattern is RepeatRule.Pattern.NthWeekday
+            if (!ownDays) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Formatters.orderedDays(firstDay).forEach { day ->
                     DayChip(
                         label = day.getDisplayName(TextStyle.NARROW, currentLocale()),
@@ -466,14 +472,14 @@ private fun ScheduleCard(
                     )
                 }
             }
-            if (!cycle) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!ownDays) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PresetChip(R.string.repeat_once, alarm.repeatDaysMask == 0, enabled) { update { RepeatRule.normalized(it.copy(repeatDaysMask = 0)) } }
                 PresetChip(R.string.repeat_weekdays, alarm.repeatDaysMask == Alarm.WEEKDAYS_MASK, enabled) { update { it.copy(repeatDaysMask = Alarm.WEEKDAYS_MASK, oneTimeEpochDay = null) } }
                 PresetChip(R.string.repeat_weekends, alarm.repeatDaysMask == Alarm.WEEKEND_MASK, enabled) { update { it.copy(repeatDaysMask = Alarm.WEEKEND_MASK, oneTimeEpochDay = null) } }
                 PresetChip(R.string.repeat_every_day, alarm.repeatDaysMask == Alarm.EVERY_DAY_MASK, enabled) { update { it.copy(repeatDaysMask = Alarm.EVERY_DAY_MASK, oneTimeEpochDay = null) } }
             }
             if (alarm.isRepeating) {
-                RepeatPatternRows(alarm, upcoming, enabled, onEveryWeeks, onCycle, onStart)
+                RepeatPatternRows(alarm, upcoming, enabled, firstDay, onEveryWeeks, onCycle, onMonthlyDay, onNthWeekday, onStart)
             }
             if (!alarm.isRepeating) {
                 SettingsGroup {

@@ -100,5 +100,21 @@ object Migrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5, V5_TO_V6, V6_TO_V7)
+    /**
+     * Monthly patterns: on a day of the month, or on the Nth weekday (5 = last). 0 in every column means "not this
+     * pattern", so every existing alarm stays a plain weekly one.
+     */
+    internal val V7_TO_V8_STATEMENTS: List<String> = listOf(
+        "ALTER TABLE alarms ADD COLUMN repeatMonthDay INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE alarms ADD COLUMN repeatNthWeekday INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE alarms ADD COLUMN repeatNthDay INTEGER NOT NULL DEFAULT 0",
+    )
+
+    val V7_TO_V8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            V7_TO_V8_STATEMENTS.forEach(db::execSQL)
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(V1_TO_V2, V2_TO_V3, V3_TO_V4, V4_TO_V5, V5_TO_V6, V6_TO_V7, V7_TO_V8)
 }

@@ -8,6 +8,25 @@
         <item quantity="other">Every %d weeks</item>
     </plurals>
     <string name="repeat_pattern_cycle">Days on, days off</string>
+    <string name="repeat_pattern_monthly_day">Every month on a day</string>
+    <string name="repeat_pattern_monthly_nth">Every month on a weekday</string>
+    <string name="repeat_month_day">Day of month</string>
+    <string name="repeat_month_day_hint">In a shorter month it rings on the last day.</string>
+    <string name="repeat_nth_which">Which one</string>
+    <string name="repeat_nth_weekday">Weekday</string>
+    <string name="repeat_nth_first">First</string>
+    <string name="repeat_nth_second">Second</string>
+    <string name="repeat_nth_third">Third</string>
+    <string name="repeat_nth_fourth">Fourth</string>
+    <string name="repeat_nth_last">Last</string>
+    <!-- Lower-case ordinals for inside a sentence: "Every month on the last Sunday" -->
+    <string name="repeat_ordinal_first">first</string>
+    <string name="repeat_ordinal_second">second</string>
+    <string name="repeat_ordinal_third">third</string>
+    <string name="repeat_ordinal_fourth">fourth</string>
+    <string name="repeat_ordinal_last">last</string>
+    <string name="repeat_summary_monthly_day">Every month on day %1$d</string>
+    <string name="repeat_summary_monthly_nth">Every month on the %1$s %2$s</string>
     <string name="repeat_starting">Starting</string>
     <string name="repeat_starting_hint">Weeks are counted from this day.</string>
     <string name="repeat_first_day_on">First day on</string>

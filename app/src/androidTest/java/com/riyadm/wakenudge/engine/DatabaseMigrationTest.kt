@@ -236,17 +236,54 @@ class DatabaseMigrationTest {
         db.close()
     }
 
-    @Test fun anInstallFromVersion1ReachesVersion7() {
+    @Test fun version7To8KeepsEveryAlarmRepeatingEveryWeek() {
+        helper.createDatabase(TEST_DB, 7).apply {
+            insertAlarm(
+                mapOf(
+                    "id" to 1, "label" to "Biweekly", "hour" to 7, "minute" to 0, "repeatDaysMask" to 31,
+                    "repeatEveryWeeks" to 2, "repeatAnchorEpochDay" to 20_800L,
+                ),
+            )
+            insertAlarm(
+                mapOf(
+                    "id" to 2, "label" to "Shifts", "hour" to 8, "minute" to 30, "repeatDaysMask" to 127,
+                    "cycleOnDays" to 4, "cycleOffDays" to 4,
+                ),
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 8, true, *Migrations.ALL)
+        db.query(
+            "SELECT label, repeatEveryWeeks, cycleOnDays, cycleOffDays, repeatAnchorEpochDay, " +
+                "repeatMonthDay, repeatNthWeekday, repeatNthDay FROM alarms ORDER BY id",
+        ).use { c ->
+            assertEquals("every alarm is kept", 2, c.count)
+            c.moveToFirst()
+            assertEquals("Biweekly", c.getString(0)); assertEquals(2, c.getInt(1)); assertEquals(20_800L, c.getLong(4))
+            assertEquals("no monthly day", 0, c.getInt(5)); assertEquals(0, c.getInt(6)); assertEquals(0, c.getInt(7))
+            c.moveToNext()
+            assertEquals("Shifts", c.getString(0)); assertEquals(4, c.getInt(2)); assertEquals(4, c.getInt(3))
+            assertEquals(0, c.getInt(5)); assertEquals(0, c.getInt(6)); assertEquals(0, c.getInt(7))
+        }
+        db.close()
+    }
+
+    @Test fun anInstallFromVersion1ReachesVersion8() {
         helper.createDatabase(TEST_DB, 1).apply {
             insertAlarm(mapOf("id" to 3, "label" to "First install", "hour" to 5, "minute" to 15, "repeatDaysMask" to 127))
             close()
         }
-        val db = helper.runMigrationsAndValidate(TEST_DB, 7, true, *Migrations.ALL)
-        db.query("SELECT label, repeatDaysMask, ao_emergencyStopEnabled, repeatEveryWeeks, cycleOnDays, repeatAnchorEpochDay FROM alarms").use { c ->
+        val db = helper.runMigrationsAndValidate(TEST_DB, 8, true, *Migrations.ALL)
+        db.query(
+            "SELECT label, repeatDaysMask, ao_emergencyStopEnabled, repeatEveryWeeks, cycleOnDays, repeatAnchorEpochDay, " +
+                "repeatMonthDay, repeatNthWeekday, repeatNthDay FROM alarms",
+        ).use { c ->
             c.moveToFirst()
             assertEquals("First install", c.getString(0))
             assertEquals(127, c.getInt(1)); assertEquals(1, c.getInt(2)); assertEquals(1, c.getInt(3)); assertEquals(0, c.getInt(4))
             assertTrue(c.isNull(5))
+            assertEquals(0, c.getInt(6)); assertEquals(0, c.getInt(7)); assertEquals(0, c.getInt(8))
         }
         db.close()
     }

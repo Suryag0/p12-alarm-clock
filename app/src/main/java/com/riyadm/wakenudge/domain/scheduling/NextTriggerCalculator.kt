@@ -104,9 +104,11 @@ class NextTriggerCalculator @Inject constructor() {
                 val today = now.toLocalDate()
                 // Every week unless a complete, valid pattern says otherwise (RepeatRule never narrows on bad data).
                 val pattern = RepeatRule.of(alarm)
+                // Monthly patterns pick their own date; the weekday mask would only wrongly filter them.
+                val weekdayMaskApplies = pattern is RepeatRule.Pattern.Weekly || pattern is RepeatRule.Pattern.EveryWeeks
                 for (offset in 0..HORIZON_DAYS) {
                     val date = today.plusDays(offset.toLong())
-                    if (!alarm.repeatsOn(date.dayOfWeek)) continue
+                    if (weekdayMaskApplies && !alarm.repeatsOn(date.dayOfWeek)) continue
                     if (!RepeatRule.allows(pattern, date)) continue
                     if (!allowed(date)) continue
                     val epochDay = date.toEpochDay()

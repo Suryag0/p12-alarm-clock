@@ -234,12 +234,23 @@ class AlarmEditViewModel @Inject constructor(
     /** "Days on, days off", starting by default on the day it would ring next on every day. */
     fun setCycle(on: Int, off: Int) = update { RepeatRule.cycle(it, on, off, nextRingDay(it.copy(repeatDaysMask = Alarm.EVERY_DAY_MASK))) }
 
+    /** "Every month on day N" (1 to 31; a short month rings on its last day). */
+    fun setMonthlyDay(day: Int) = update { RepeatRule.monthlyDay(it, day) }
+
+    /** "Every month on the Nth weekday" (5 = last). */
+    fun setNthWeekday(nth: Int, day: java.time.DayOfWeek) = update { RepeatRule.nthWeekday(it, nth, day) }
+
     fun setRepeatStart(date: java.time.LocalDate) = update { it.copy(repeatAnchorEpochDay = date.toEpochDay()) }
 
     /** The day [alarm] would ring next if it repeated every week, the default start of a pattern; today if never. */
     private fun nextRingDay(alarm: Alarm): java.time.LocalDate {
         val now = time.now()
-        val weekly = RepeatRule.normalized(alarm.copy(enabled = true, repeatEveryWeeks = 1, cycleOnDays = 0, cycleOffDays = 0, repeatAnchorEpochDay = null))
+        val weekly = RepeatRule.normalized(
+            alarm.copy(
+                enabled = true, repeatEveryWeeks = 1, cycleOnDays = 0, cycleOffDays = 0, repeatAnchorEpochDay = null,
+                repeatMonthDay = 0, repeatNthWeekday = 0, repeatNthDay = 0,
+            ),
+        )
         return calculator.next(weekly, now)?.toLocalDate() ?: now.toLocalDate()
     }
 

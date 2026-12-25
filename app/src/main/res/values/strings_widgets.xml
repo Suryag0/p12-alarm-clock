@@ -52,6 +52,9 @@
     <string name="widget_repeat_daily">Every day</string>
     <string name="widget_repeat_weekdays">Weekdays</string>
     <string name="widget_repeat_weekends">Weekends</string>
+    <string name="widget_repeat_monthly_day">Monthly, day %1$d</string>
+    <!-- e.g. "Last Sunday monthly"; %1$s is a small ordinal word like "last" -->
+    <string name="widget_repeat_monthly_nth">%1$s %2$s monthly</string>
     <string name="widget_item_skipping_next">%1$s · skipping next</string>
     <string name="widget_item_group_off">%1$s · group is off</string>
     <string name="widget_item_label_separator">%1$s · %2$s</string>

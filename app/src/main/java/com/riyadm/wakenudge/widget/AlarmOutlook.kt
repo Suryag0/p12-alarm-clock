@@ -112,6 +112,12 @@ sealed interface RepeatSummary {
     /** [on] days on, [off] days off. */
     data class Cycle(val on: Int, val off: Int) : RepeatSummary
 
+    /** [day] of every month (a short month rings on its last day). */
+    data class MonthlyDay(val day: Int) : RepeatSummary
+
+    /** The [nth] (1..4, 5 = last) [day] of every month. */
+    data class NthWeekday(val nth: Int, val day: DayOfWeek) : RepeatSummary
+
     companion object {
         fun of(alarm: Alarm, firstDay: DayOfWeek): RepeatSummary {
             val days = weekly(alarm, firstDay)
@@ -120,6 +126,8 @@ sealed interface RepeatSummary {
                 RepeatRule.Pattern.Weekly -> days
                 is RepeatRule.Pattern.EveryWeeks -> EveryWeeks(pattern.weeks, days)
                 is RepeatRule.Pattern.Cycle -> Cycle(pattern.on, pattern.off)
+                is RepeatRule.Pattern.MonthlyDay -> MonthlyDay(pattern.day)
+                is RepeatRule.Pattern.NthWeekday -> NthWeekday(pattern.nth, pattern.day)
             }
         }
 

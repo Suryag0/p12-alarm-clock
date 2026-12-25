@@ -47,41 +47,54 @@ import com.riyadm.wakenudge.ui.components.ValueRow
 import com.riyadm.wakenudge.ui.theme.LocalWakeHaptics
 import com.riyadm.wakenudge.ui.util.Formatters
 import com.riyadm.wakenudge.ui.util.currentLocale
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 
-/** What the Pattern row offers: every week, every 2, 3 or 4 weeks, or days on, days off. */
+/** What the Pattern row offers: every week, every 2 to 4 weeks, days on/off, or monthly on a day / Nth weekday. */
 private sealed interface PatternChoice {
     data class Weeks(val n: Int) : PatternChoice
     data object Cycle : PatternChoice
+    data object MonthlyDay : PatternChoice
+    data object NthWeekday : PatternChoice
 }
 
-private val choices: List<PatternChoice> = (1..RepeatRule.MAX_EVERY_WEEKS).map { PatternChoice.Weeks(it) } + PatternChoice.Cycle
+private val choices: List<PatternChoice> =
+    (1..RepeatRule.MAX_EVERY_WEEKS).map { PatternChoice.Weeks(it) } +
+        listOf(PatternChoice.Cycle, PatternChoice.MonthlyDay, PatternChoice.NthWeekday)
 
 /**
  * The repeat pattern of a repeating alarm, under the day chips: one "Pattern" row, then the rows that pattern needs (a
- * start date; or days on, days off and the first day on), then "Next rings", the proof that the pattern is the one meant.
+ * start date; days on, days off and the first day on; day of month; or Nth weekday), then "Next rings", the proof that
+ * the pattern is the one meant.
  */
 @Composable
 internal fun RepeatPatternRows(
     alarm: Alarm,
     upcoming: List<ZonedDateTime>,
     enabled: Boolean,
+    firstDay: DayOfWeek,
     onEveryWeeks: (Int) -> Unit,
     onCycle: (on: Int, off: Int) -> Unit,
+    onMonthlyDay: (day: Int) -> Unit,
+    onNthWeekday: (nth: Int, day: DayOfWeek) -> Unit,
     onStart: (LocalDate) -> Unit,
 ) {
     val haptics = LocalWakeHaptics.current
     var choosing by rememberSaveable { mutableStateOf(false) }
     var pickingStart by rememberSaveable { mutableStateOf(false) }
+    var pickingWeekday by rememberSaveable { mutableStateOf(false) }
     val pattern = RepeatRule.of(alarm)
     val current: PatternChoice = when (pattern) {
         RepeatRule.Pattern.Weekly -> PatternChoice.Weeks(1)
         is RepeatRule.Pattern.EveryWeeks -> PatternChoice.Weeks(pattern.weeks)
         is RepeatRule.Pattern.Cycle -> PatternChoice.Cycle
+        is RepeatRule.Pattern.MonthlyDay -> PatternChoice.MonthlyDay
+        is RepeatRule.Pattern.NthWeekday -> PatternChoice.NthWeekday
     }
 
     SettingsGroup {
@@ -123,6 +136,33 @@ internal fun RepeatPatternRows(
                     )
                 }
             }
+            is RepeatRule.Pattern.MonthlyDay -> item { shape ->
+                StepperRow(
+                    title = stringResource(R.string.repeat_month_day), valueText = pattern.day.toString(),
+                    subtitle = stringResource(R.string.repeat_month_day_hint),
+                    onMinus = { onMonthlyDay(pattern.day - 1) }, onPlus = { onMonthlyDay(pattern.day + 1) },
+                    canMinus = pattern.day > 1, canPlus = pattern.day < 31, shape = shape, enabled = enabled,
+                )
+            }
+            is RepeatRule.Pattern.NthWeekday -> {
+                item { shape ->
+                    StepperRow(
+                        title = stringResource(R.string.repeat_nth_which), valueText = nthLabel(pattern.nth),
+                        onMinus = { onNthWeekday(previousNth(pattern.nth), pattern.day) },
+                        onPlus = { onNthWeekday(nextNth(pattern.nth), pattern.day) },
+                        canMinus = pattern.nth != 1, canPlus = pattern.nth != RepeatRule.LAST_NTH,
+                        shape = shape, enabled = enabled,
+                    )
+                }
+                item { shape ->
+                    ValueRow(
+                        title = stringResource(R.string.repeat_nth_weekday),
+                        value = pattern.day.getDisplayName(TextStyle.FULL, currentLocale()),
+                        icon = Icons.Outlined.CalendarMonth, shape = shape, enabled = enabled,
+                        onClick = { haptics.tick(); pickingWeekday = true },
+                    )
+                }
+            }
         }
     }
     if (pattern != RepeatRule.Pattern.Weekly) {
@@ -148,6 +188,14 @@ internal fun RepeatPatternRows(
                     is PatternChoice.Weeks -> onEveryWeeks(choice.n)
                     // Keeps an existing cycle; a new one starts at 4 on, 4 off.
                     PatternChoice.Cycle -> if (pattern !is RepeatRule.Pattern.Cycle) onCycle(DEFAULT_CYCLE, DEFAULT_CYCLE)
+                    // Defaults follow the alarm's next ring, so a monthly alarm first lands on the day it would ring.
+                    PatternChoice.MonthlyDay -> if (pattern !is RepeatRule.Pattern.MonthlyDay) {
+                        onMonthlyDay(upcoming.firstOrNull()?.dayOfMonth ?: LocalDate.now().dayOfMonth)
+                    }
+                    PatternChoice.NthWeekday -> if (pattern !is RepeatRule.Pattern.NthWeekday) {
+                        val next = upcoming.firstOrNull()?.toLocalDate() ?: LocalDate.now()
+                        onNthWeekday(RepeatRule.nthWeekdayNumber(next), next.dayOfWeek)
+                    }
                 }
             },
             onDismiss = { choosing = false },
@@ -161,9 +209,41 @@ internal fun RepeatPatternRows(
             onDismiss = { pickingStart = false },
         )
     }
+    if (pickingWeekday && pattern is RepeatRule.Pattern.NthWeekday) {
+        WeekdayDialog(
+            current = pattern.day,
+            firstDay = firstDay,
+            onPick = { pickingWeekday = false; onNthWeekday(pattern.nth, it) },
+            onDismiss = { pickingWeekday = false },
+        )
+    }
 }
 
 private const val DEFAULT_CYCLE = 4
+
+/** Stepper order for "Which one": first, second, third, fourth, then last (5). */
+private fun previousNth(nth: Int): Int = when {
+    nth == RepeatRule.LAST_NTH -> 4
+    nth <= 1 -> 1
+    else -> nth - 1
+}
+
+private fun nextNth(nth: Int): Int = when {
+    nth >= RepeatRule.LAST_NTH -> RepeatRule.LAST_NTH
+    nth == 4 -> RepeatRule.LAST_NTH
+    else -> nth + 1
+}
+
+@Composable
+private fun nthLabel(nth: Int): String = stringResource(
+    when (nth) {
+        1 -> R.string.repeat_nth_first
+        2 -> R.string.repeat_nth_second
+        3 -> R.string.repeat_nth_third
+        4 -> R.string.repeat_nth_fourth
+        else -> R.string.repeat_nth_last
+    },
+)
 
 /** A start date may be up to a year back (a rota already running) or a year ahead, so a ring is found within the horizon. */
 private const val START_RANGE_DAYS = 365L
@@ -173,6 +253,8 @@ private fun choiceLabel(choice: PatternChoice): String = when (choice) {
     is PatternChoice.Weeks -> if (choice.n == 1) stringResource(R.string.repeat_pattern_weekly)
     else pluralStringResource(R.plurals.repeat_pattern_weeks, choice.n, choice.n)
     PatternChoice.Cycle -> stringResource(R.string.repeat_pattern_cycle)
+    PatternChoice.MonthlyDay -> stringResource(R.string.repeat_pattern_monthly_day)
+    PatternChoice.NthWeekday -> stringResource(R.string.repeat_pattern_monthly_nth)
 }
 
 @Composable
@@ -192,6 +274,33 @@ private fun PatternDialog(current: PatternChoice, onPick: (PatternChoice) -> Uni
                     ) {
                         RadioButton(selected = choice == current, onClick = null)
                         Text(choiceLabel(choice), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun WeekdayDialog(current: DayOfWeek, firstDay: DayOfWeek, onPick: (DayOfWeek) -> Unit, onDismiss: () -> Unit) {
+    val haptics = LocalWakeHaptics.current
+    val locale = currentLocale()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.repeat_nth_weekday)) },
+        text = {
+            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                Formatters.orderedDays(firstDay).forEach { day ->
+                    Row(
+                        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                            .selectable(selected = day == current, role = Role.RadioButton) { haptics.tick(); onPick(day) },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(selected = day == current, onClick = null)
+                        Text(day.getDisplayName(TextStyle.FULL, locale), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }

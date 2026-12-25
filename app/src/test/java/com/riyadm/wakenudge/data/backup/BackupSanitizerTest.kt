@@ -93,6 +93,30 @@ class BackupSanitizerTest {
         assertEquals(Alarm.EVERY_DAY_MASK, sanitize(BackupFile(alarms = listOf(shifts.copy(repeatDaysMask = 3)))).file.alarms.single().repeatDaysMask)
     }
 
+    @Test fun `a monthly pattern restores when valid and as every week when not`() {
+        val day15 = Alarm(id = 1, repeatDaysMask = Alarm.EVERY_DAY_MASK, repeatMonthDay = 15)
+        val lastSunday = Alarm(id = 2, repeatDaysMask = Alarm.EVERY_DAY_MASK, repeatNthWeekday = 5, repeatNthDay = 7)
+        val kept = sanitize(BackupFile(alarms = listOf(day15, lastSunday)))
+        assertEquals(listOf(day15, lastSunday), kept.file.alarms)
+        assertTrue(kept.warnings.toString(), kept.warnings.isEmpty())
+
+        val broken = listOf(
+            day15.copy(id = 3, repeatMonthDay = 32),
+            lastSunday.copy(id = 4, repeatNthWeekday = 6),
+            lastSunday.copy(id = 5, repeatNthDay = 9),
+            day15.copy(id = 6, repeatNthWeekday = 2, repeatNthDay = 2),
+        )
+        val out = sanitize(BackupFile(alarms = broken)).file.alarms
+        out.forEachIndexed { i, a ->
+            assertEquals("${broken[i]}", 0, a.repeatMonthDay)
+            assertEquals(0, a.repeatNthWeekday)
+            assertEquals(0, a.repeatNthDay)
+            assertEquals(Alarm.EVERY_DAY_MASK, a.repeatDaysMask)
+        }
+        // A monthly alarm uses every day; a mask that says otherwise is widened.
+        assertEquals(Alarm.EVERY_DAY_MASK, sanitize(BackupFile(alarms = listOf(day15.copy(repeatDaysMask = 31)))).file.alarms.single().repeatDaysMask)
+    }
+
     @Test fun `an old backup without a repeat pattern restores as every week`() {
         val json = """{"version":1,"alarms":[{"id":1,"hour":7,"minute":0,"repeatDaysMask":31}]}"""
         val file = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(BackupFile.serializer(), json)

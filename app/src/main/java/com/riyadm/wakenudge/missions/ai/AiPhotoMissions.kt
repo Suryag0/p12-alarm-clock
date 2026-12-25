@@ -197,6 +197,8 @@ internal fun AiBrushMission(config: MissionConfig, onInteraction: () -> Unit, on
 @Composable
 private fun AiPhotoMission(steps: List<AiStep>, onInteraction: () -> Unit, onComplete: () -> Unit) {
     val context = LocalContext.current
+    val failNoReason = stringResource(R.string.mission_ai_fail_no_reason)
+    val networkErrorText = stringResource(R.string.mission_ai_network_error)
     val haptics = LocalWakeHaptics.current
     val scope = rememberCoroutineScope()
     val latestOnInteraction by rememberUpdatedState(onInteraction)
@@ -274,13 +276,13 @@ private fun AiPhotoMission(steps: List<AiStep>, onInteraction: () -> Unit, onCom
                     } else {
                         haptics.reject()
                         networkError = false
-                        error = verdict.reason.ifBlank { context.getString(R.string.mission_ai_fail_no_reason) }
+                        error = verdict.reason.ifBlank { failNoReason }
                         stage = Stage.FAILED
                     }
                 }.onFailure { e ->
                     haptics.reject()
                     networkError = true
-                    error = e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.mission_ai_network_error)
+                    error = e.message?.takeIf { it.isNotBlank() } ?: networkErrorText
                     stage = Stage.FAILED
                 }
             }

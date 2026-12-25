@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -54,13 +53,15 @@ private enum class AiField { BASE_URL, API_KEY, MODEL }
 @Composable
 fun AiSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
     val s = viewModel.settings.collectAsStateWithLifecycle().value ?: return
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<AiField?>(null) }
     var testing by remember { mutableStateOf(false) }
     var testOk by remember { mutableStateOf(false) }
     var testMessage by remember { mutableStateOf<String?>(null) }
     val notSet = stringResource(R.string.settings_ai_not_set)
+    val okFormat = stringResource(R.string.settings_ai_test_ok)
+    val failedFormat = stringResource(R.string.settings_ai_test_failed)
+    val emptyReply = stringResource(R.string.settings_ai_test_empty_reply)
     val configured = s.aiBaseUrl.isNotBlank() && s.aiModel.isNotBlank()
 
     SettingsPage(
@@ -118,14 +119,11 @@ fun AiSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewMode
                             testing = false
                             result.onSuccess { reply ->
                                 testOk = true
-                                testMessage = context.getString(
-                                    R.string.settings_ai_test_ok,
-                                    reply.ifBlank { context.getString(R.string.settings_ai_test_empty_reply) },
-                                )
+                                testMessage = String.format(java.util.Locale.getDefault(), okFormat, reply.ifBlank { emptyReply })
                             }.onFailure { e ->
                                 testOk = false
-                                testMessage = context.getString(
-                                    R.string.settings_ai_test_failed,
+                                testMessage = String.format(
+                                    java.util.Locale.getDefault(), failedFormat,
                                     e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName,
                                 )
                             }

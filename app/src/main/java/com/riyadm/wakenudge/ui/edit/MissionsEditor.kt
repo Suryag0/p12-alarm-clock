@@ -441,7 +441,10 @@ fun missionSlots(): MissionSlots = MissionSlots(
 @Composable
 fun missionSummary(alarm: Alarm): String {
     val missions = alarm.missions
-    if (missions.isEmpty()) return stringResource(R.string.edit_mission_none)
+    if (missions.isEmpty()) {
+        return if (HardnessPresets.needsMission(HardnessPresets.levelOf(alarm))) stringResource(R.string.edit_mission_none_required)
+        else stringResource(R.string.edit_mission_none)
+    }
     val rotating = alarm.antiOversleep.rotateMissions && missions.size >= 2
     if (rotating && HardnessPresets.isMixed(missions)) return stringResource(R.string.edit_mission_mixed)
     val names = missions.map { stringResource(MissionInfo.titleRes(it.type)) }.distinct().joinToString(", ")

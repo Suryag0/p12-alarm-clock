@@ -105,8 +105,8 @@ object HardnessPresets {
     private const val BACKUP_DELAY_MINUTES = 10
 
     /**
-     * The default rotation for a level that needs a mission and has none: Focus Tap, Memory and three sums, one of them
-     * each morning. No physical mission, so nobody is shut out of a level by what their body or phone can do.
+     * The Mixed rotation: Focus Tap, Memory and three sums, one of them each morning. No physical mission, so nobody is
+     * shut out of a level by what their body or phone can do. Kept as an optional preset; no level adds it automatically.
      */
     fun mixedMissions(math: Difficulty): List<MissionConfig> = listOf(
         MissionConfig(MissionType.FOCUS_TAP),
@@ -118,21 +118,19 @@ object HardnessPresets {
     fun isMixed(missions: List<MissionConfig>): Boolean =
         Difficulty.entries.any { d -> missions == mixedMissions(d) }
 
+    /** Whether [level] expects a mission (Normal, Hard, No mercy); picking it with none only shows a warning. */
+    fun needsMission(level: Hardness): Boolean = spec(level)?.mixedMath != null
+
     /**
      * [alarm] with every field [level] owns set to it. Fields no level owns (time, sound, label, rules, which missions)
-     * are kept. A level that needs a mission keeps the alarm's missions, or gets the Mixed rotation when it has none;
-     * Easy has no mission. [Hardness.CUSTOM] changes nothing.
+     * are kept: a level that needs a mission never adds one on its own, so missions stay exactly as the user set them
+     * (empty until they add one). Easy has no mission. [Hardness.CUSTOM] changes nothing.
      */
     fun apply(level: Hardness, alarm: Alarm): Alarm {
         val s = spec(level) ?: return alarm
         val a = alarm.antiOversleep
         val math = s.mixedMath
-        val addMixed = math != null && alarm.missions.isEmpty()
-        val missions = when {
-            math == null -> emptyList()
-            addMixed -> mixedMissions(math)
-            else -> alarm.missions
-        }
+        val missions = if (math == null) emptyList() else alarm.missions
         return alarm.copy(
             missions = missions,
             snoozeMissions = if (s.snooze != null) emptyList() else alarm.snoozeMissions,
@@ -160,7 +158,7 @@ object HardnessPresets {
                 fullBrightness = s.fullBrightness,
                 forceSpeaker = s.forceSpeaker,
                 wayOutRemoved = false,
-                rotateMissions = if (addMixed) true else a.rotateMissions,
+                rotateMissions = a.rotateMissions,
             ),
             volume = alarm.volume.copy(
                 level = s.volumeLevel,
@@ -180,7 +178,8 @@ object HardnessPresets {
         val s = spec(level) ?: return false
         val a = alarm.antiOversleep
         val v = alarm.volume
-        val missionsOk = if (s.mixedMath == null) alarm.missions.isEmpty() else alarm.missions.isNotEmpty()
+        // Easy has no mission; the harder levels leave the mission list to the user, so it is not part of their match.
+        val missionsOk = if (s.mixedMath == null) alarm.missions.isEmpty() else true
         val snoozeOk = when (val sn = s.snooze) {
             null -> !alarm.snooze.enabled
             else -> alarm.snooze.enabled && alarm.snooze.minutes == sn.first && alarm.snooze.maxCount == sn.second && alarm.snoozeMissions.isEmpty()

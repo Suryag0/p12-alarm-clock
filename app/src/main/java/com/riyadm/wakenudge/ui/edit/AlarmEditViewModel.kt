@@ -71,6 +71,8 @@ data class EditUiState(
 sealed interface EditNotice {
     data class Moved(val to: Hardness) : EditNotice
     data class NeedsMission(val level: Hardness) : EditNotice
+    /** A level that expects a mission was picked while the alarm still has none: a warning, not a block. */
+    data class NoMissions(val level: Hardness) : EditNotice
     data object MissionsSetAside : EditNotice
 
     /** The picture chosen for the ring screen could not be read or copied. */
@@ -225,6 +227,7 @@ class AlarmEditViewModel @Inject constructor(
         val picked = HardnessPresets.pick(level, s.draft, setAside)
         setAside = picked.setAside
         if (level == Hardness.EASY && hadMissions) notices.trySend(EditNotice.MissionsSetAside)
+        if (HardnessPresets.needsMission(level) && picked.alarm.missions.isEmpty()) notices.trySend(EditNotice.NoMissions(level))
         commit(s, picked.alarm)
     }
 

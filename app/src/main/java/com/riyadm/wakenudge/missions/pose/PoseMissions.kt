@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NoPhotography
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -138,9 +139,9 @@ private fun PoseMission(kind: PoseKind, config: MissionConfig, onInteraction: ()
         }
     }
 
-    MissionScaffold(scrollable = false, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MissionPrompt(stringResource(kind.titleRes), body = stringResource(kind.hintRes))
-        if (helper == null) {
+    if (helper == null) {
+        MissionScaffold(scrollable = false, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MissionPrompt(stringResource(kind.titleRes), body = stringResource(kind.hintRes))
             ReportFallback(FallbackReason.CAMERA_FAILED)
             MissionNotice(
                 icon = Icons.Filled.NoPhotography,
@@ -150,32 +151,39 @@ private fun PoseMission(kind: PoseKind, config: MissionConfig, onInteraction: ()
                 modifier = Modifier.weight(1f),
                 scrollable = true,
             )
+        }
+        return
+    }
+    PermissionGate(
+        permission = Manifest.permission.CAMERA,
+        icon = Icons.Filled.PhotoCamera,
+        title = stringResource(R.string.mission_camera_permission_title),
+        rationale = stringResource(R.string.mission_pose_permission_rationale),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        val problem = cameraProblem
+        if (problem != null) {
+            MissionScaffold(scrollable = false, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                MissionPrompt(stringResource(kind.titleRes), body = stringResource(kind.hintRes))
+                ReportFallback(problem)
+                MissionNotice(
+                    icon = Icons.Filled.NoPhotography,
+                    title = stringResource(R.string.mission_camera_failed_title),
+                    body = stringResource(R.string.mission_camera_failed_body),
+                    modifier = Modifier.weight(1f),
+                    scrollable = true,
+                )
+            }
         } else {
-            PermissionGate(
-                permission = Manifest.permission.CAMERA,
-                icon = Icons.Filled.PhotoCamera,
-                title = stringResource(R.string.mission_camera_permission_title),
-                rationale = stringResource(R.string.mission_pose_permission_rationale),
-                modifier = Modifier.weight(1f),
-            ) {
-                val problem = cameraProblem
-                if (problem != null) {
-                    ReportFallback(problem)
-                    MissionNotice(
-                        icon = Icons.Filled.NoPhotography,
-                        title = stringResource(R.string.mission_camera_failed_title),
-                        body = stringResource(R.string.mission_camera_failed_body),
-                        modifier = Modifier.weight(1f),
-                        scrollable = true,
-                    )
-                } else {
-                    Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(Color.Black)) {
-                        CameraAnalysisView(
-                            modifier = Modifier.fillMaxSize(),
-                            analysisSize = Size(640, 480),
-                            onUnavailable = { cameraProblem = FallbackReason.CAMERA_FAILED },
-                            onDark = { cameraProblem = FallbackReason.CAMERA_DARK },
-                        ) { image ->
+            // Full-screen front camera: the phone stands in front of the person, who faces it for push-ups or squats.
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                CameraAnalysisView(
+                    modifier = Modifier.fillMaxSize(),
+                    analysisSize = Size(640, 480),
+                    preferFront = true,
+                    onUnavailable = { cameraProblem = FallbackReason.CAMERA_FAILED },
+                    onDark = { cameraProblem = FallbackReason.CAMERA_DARK },
+                ) { image ->
                             if (finished) return@CameraAnalysisView
                             val now = SystemClock.elapsedRealtime()
                             if (!helper.isDue(now)) return@CameraAnalysisView
@@ -213,18 +221,33 @@ private fun PoseMission(kind: PoseKind, config: MissionConfig, onInteraction: ()
                                 }
                             }
                         }
-                        val pose = landmarks
-                        if (pose != null) PoseSkeleton(pose, frameAspect, Modifier.fillMaxSize())
-                        PoseHud(
-                            kind = kind,
-                            reps = reps,
-                            total = total,
-                            phase = phase,
-                            finished = finished,
-                            poseSeen = pose != null,
-                            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(12.dp),
-                        )
-                    }
+                val pose = landmarks
+                // The front camera preview is mirrored like a mirror, so mirror the landmarks to match it.
+                if (pose != null) PoseSkeleton(pose, frameAspect, Modifier.fillMaxSize(), mirror = true)
+                Column(
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    PoseHud(
+                        kind = kind,
+                        reps = reps,
+                        total = total,
+                        phase = phase,
+                        finished = finished,
+                        poseSeen = pose != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        stringResource(kind.hintRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(Color.Black.copy(alpha = 0.45f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
                 }
             }
         }
@@ -281,7 +304,7 @@ private fun PoseHud(
  * (centre-crop), so the upright detection frame is mapped onto the canvas the same way.
  */
 @Composable
-private fun PoseSkeleton(points: List<PosePoint>, frameAspect: Float, modifier: Modifier = Modifier) {
+private fun PoseSkeleton(points: List<PosePoint>, frameAspect: Float, modifier: Modifier = Modifier, mirror: Boolean = false) {
     val lineColor = MaterialTheme.colorScheme.primary
     val jointColor = MaterialTheme.colorScheme.tertiary
     Canvas(modifier) {
@@ -290,10 +313,10 @@ private fun PoseSkeleton(points: List<PosePoint>, frameAspect: Float, modifier: 
         val drawWidth = frameAspect * scale
         val offsetX = (size.width - drawWidth) / 2f
         val offsetY = (size.height - scale) / 2f
-        fun map(point: PosePoint) = Offset(
-            offsetX + point.x.coerceIn(0f, 1f) * drawWidth,
-            offsetY + point.y.coerceIn(0f, 1f) * scale,
-        )
+        fun map(point: PosePoint): Offset {
+            val x = point.x.coerceIn(0f, 1f).let { if (mirror) 1f - it else it }
+            return Offset(offsetX + x * drawWidth, offsetY + point.y.coerceIn(0f, 1f) * scale)
+        }
         val stroke = 3.dp.toPx()
         for ((a, b) in PoseConnections) {
             val pa = points[a]

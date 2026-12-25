@@ -127,6 +127,7 @@ fun AlarmEditScreen(
                 when (notice) {
                     is EditNotice.Moved -> resources.getString(if (notice.to == Hardness.EASY) R.string.level_moved_easy else R.string.level_moved_normal)
                     is EditNotice.NeedsMission -> resources.getString(R.string.level_needs_mission, resources.getString(levelName(notice.level)))
+                    is EditNotice.NoMissions -> resources.getString(R.string.level_no_missions_warning, resources.getString(levelName(notice.level)))
                     EditNotice.MissionsSetAside -> resources.getString(R.string.level_easy_removes)
                     EditNotice.PictureFailed -> resources.getString(R.string.extras_picture_failed)
                 },

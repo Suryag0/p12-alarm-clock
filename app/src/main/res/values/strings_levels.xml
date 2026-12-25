@@ -24,11 +24,13 @@
     <string name="level_moved_normal">Now Normal: an alarm with a mission is Normal or harder.</string>
     <string name="level_moved_easy">Now Easy: there is no mission left.</string>
     <string name="level_needs_mission">%1$s needs a mission. Pick Normal or Easy first to remove the last one.</string>
+    <string name="level_no_missions_warning">%1$s is on, but no mission is set yet. Add a mission below, or pick Easy.</string>
     <string name="level_easy_removes">Easy has no mission: picking it puts this alarm\'s missions aside. Pick another level to get them back.</string>
 
     <!-- Main editor rows -->
     <string name="edit_mission_row">Mission</string>
     <string name="edit_mission_none">None: swipe to stop</string>
+    <string name="edit_mission_none_required">No mission set yet — add one below</string>
     <string name="edit_mission_mixed">Mixed, changes each morning</string>
     <string name="edit_mission_rotating">%1$s, changes each morning</string>
     <string name="edit_more_options">More options</string>

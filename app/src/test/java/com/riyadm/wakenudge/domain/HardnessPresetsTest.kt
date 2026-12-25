@@ -113,24 +113,24 @@ class HardnessPresetsTest {
                     assertEquals(WakeCheckSettings(enabled = true, delayMinutes = 5, responseSeconds = 60, maxChecks = n, maxReRings = 10, requireProof = true), a.wakeCheck)
                 }
                 if (level == Hardness.NO_MERCY) assertEquals(100, a.volume.extraLoudPercent)
-                if (level == Hardness.EASY) assertTrue(a.missions.isEmpty()) else assertTrue("$level has a mission", a.missions.isNotEmpty())
+                if (level == Hardness.EASY) assertTrue(a.missions.isEmpty()) else assertEquals("$level keeps the alarm's missions", start.missions, a.missions)
             }
         }
     }
 
-    @Test fun `a level that needs a mission keeps the alarm's own, or gets the Mixed rotation`() {
+    @Test fun `a level that needs a mission never adds one on its own`() {
         val qr = starts[1]
         for (level in listOf(Hardness.NORMAL, Hardness.HARD, Hardness.NO_MERCY)) {
             assertEquals(qr.missions, HardnessPresets.apply(level, qr).missions)
             val empty = HardnessPresets.apply(level, Alarm())
-            val math = if (level == Hardness.NORMAL) Difficulty.MEDIUM else Difficulty.HARD
-            assertEquals(
-                listOf(MissionConfig(MissionType.FOCUS_TAP), MissionConfig(MissionType.MEMORY), MissionConfig(MissionType.MATH, math, count = 3)),
-                empty.missions,
-            )
-            assertTrue("the Mixed rotation changes each morning", empty.antiOversleep.rotateMissions)
-            assertFalse("rotation is the user's choice otherwise", HardnessPresets.apply(level, qr.copy(antiOversleep = qr.antiOversleep.copy(rotateMissions = false))).antiOversleep.rotateMissions)
+            assertTrue("$level adds no missions", empty.missions.isEmpty())
+            assertFalse("$level leaves rotation off", empty.antiOversleep.rotateMissions)
+            assertFalse("rotation is the user's choice", HardnessPresets.apply(level, qr.copy(antiOversleep = qr.antiOversleep.copy(rotateMissions = false))).antiOversleep.rotateMissions)
+            assertEquals("$level is still that level with no missions", level, HardnessPresets.levelOf(empty))
+            assertTrue("$level expects a mission", HardnessPresets.needsMission(level))
         }
+        assertFalse(HardnessPresets.needsMission(Hardness.EASY))
+        assertFalse(HardnessPresets.needsMission(Hardness.CUSTOM))
     }
 
     @Test fun `fields no level owns are kept`() {
@@ -279,13 +279,15 @@ class HardnessPresetsTest {
         assertEquals(Hardness.NORMAL, HardnessPresets.levelOf(added.alarm))
         assertEquals("the mission added is the one kept", listOf(MissionConfig(MissionType.TYPING)), added.alarm.missions)
 
-        val normal = HardnessPresets.apply(Hardness.NORMAL, Alarm())
+        val normal = HardnessPresets.apply(Hardness.NORMAL, Alarm()).copy(
+            missions = listOf(MissionConfig(MissionType.TYPING), MissionConfig(MissionType.MATH)),
+        )
         val emptied = HardnessPresets.afterMissionChange(normal, normal.copy(missions = emptyList()))
         assertEquals(Hardness.EASY, (emptied as HardnessPresets.MissionRule.Moved).to)
         assertEquals(Hardness.EASY, HardnessPresets.levelOf(emptied.alarm))
 
         for (level in listOf(Hardness.HARD, Hardness.NO_MERCY)) {
-            val hard = HardnessPresets.apply(level, Alarm())
+            val hard = HardnessPresets.apply(level, Alarm()).copy(missions = listOf(MissionConfig(MissionType.MATH)))
             val r = HardnessPresets.afterMissionChange(hard, hard.copy(missions = emptyList()))
             assertTrue(r is HardnessPresets.MissionRule.Refused)
             assertEquals(hard, r.alarm)
@@ -307,8 +309,8 @@ class HardnessPresetsTest {
     }
 
     @Test fun `the Mixed rotation is recognised`() {
-        assertTrue(HardnessPresets.isMixed(HardnessPresets.apply(Hardness.NORMAL, Alarm()).missions))
-        assertTrue(HardnessPresets.isMixed(HardnessPresets.apply(Hardness.HARD, Alarm()).missions))
+        assertTrue(HardnessPresets.isMixed(HardnessPresets.mixedMissions(Difficulty.MEDIUM)))
+        assertTrue(HardnessPresets.isMixed(HardnessPresets.mixedMissions(Difficulty.HARD)))
         assertFalse(HardnessPresets.isMixed(listOf(MissionConfig(MissionType.MATH))))
     }
 
@@ -319,20 +321,21 @@ class HardnessPresetsTest {
         assertEquals(Hardness.EASY, HardnessPresets.levelOf(easy.alarm))
         assertEquals(qr.missions, easy.setAside!!.missions)
         val back = HardnessPresets.pick(Hardness.NORMAL, easy.alarm, easy.setAside)
-        assertEquals("the registered code comes back, not the Mixed rotation", qr.missions, back.alarm.missions)
+        assertEquals("the registered code comes back", qr.missions, back.alarm.missions)
         assertEquals(qr.antiOversleep.rotateMissions, back.alarm.antiOversleep.rotateMissions)
         assertEquals(Hardness.NORMAL, HardnessPresets.levelOf(back.alarm))
         assertEquals(null, back.setAside)
         val fresh = HardnessPresets.pick(Hardness.HARD, HardnessPresets.apply(Hardness.EASY, Alarm()), null)
-        assertTrue(HardnessPresets.isMixed(fresh.alarm.missions))
+        assertTrue("a fresh Hard alarm gets no automatic mission", fresh.alarm.missions.isEmpty())
+        assertEquals(Hardness.HARD, HardnessPresets.levelOf(fresh.alarm))
         assertEquals("Custom is not a level to pick", qr, HardnessPresets.pick(Hardness.CUSTOM, qr, null).alarm)
     }
 
-    @Test fun `a new alarm is Normal with the Mixed rotation, and a new install's sound is Surprise me`() {
+    @Test fun `a new alarm is Normal with no missions, and a new install's sound is Surprise me`() {
         val made = com.riyadm.wakenudge.domain.model.AlarmDefaults().newAlarm()
         assertEquals(Hardness.NORMAL, HardnessPresets.levelOf(made))
-        assertTrue(HardnessPresets.isMixed(made.missions))
-        assertTrue(made.antiOversleep.rotateMissions)
+        assertTrue("no missions are added automatically", made.missions.isEmpty())
+        assertFalse(made.antiOversleep.rotateMissions)
         assertEquals(SoundMode.RANDOM_BUNDLED, made.sound.mode)
         assertEquals(SoundMode.RANDOM_BUNDLED, com.riyadm.wakenudge.domain.model.AppSettings().defaults.sound.mode)
         for (level in HardnessPresets.levels) {

@@ -231,9 +231,10 @@ class NapAlarmTest {
     }
 
     @Test
-    fun `a Hard default nap is plain Normal, with Normal's missions and not Hard's`() {
+    fun `a Hard default nap is plain Normal and adds no missions on its own`() {
         val alarm = NapAlarm.create(at(london, 2026, 12, 9, 14, 15), 20, AlarmDefaults(level = Hardness.HARD))
-        assertEquals(HardnessPresets.mixedMissions(com.riyadm.wakenudge.domain.model.Difficulty.MEDIUM), alarm.missions)
+        assertTrue("no automatic missions", alarm.missions.isEmpty())
+        assertEquals(Hardness.NORMAL, HardnessPresets.levelOf(alarm))
         assertEquals(15, alarm.antiOversleep.editLockMinutes)
         assertFalse(alarm.antiOversleep.lockOverrideMission)
         assertFalse(alarm.volume.useMaxSystemVolume)

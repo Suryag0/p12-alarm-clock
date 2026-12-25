@@ -113,18 +113,23 @@ private fun aiSettings(context: android.content.Context): SettingsRepository =
 private const val PROMPT_FORMAT = "Reply with ONLY a JSON object, no markdown and no extra text, in exactly this format: " +
     "{\"pass\": true, \"reason\": \"short reason (max 15 words)\"}. Set pass to false when it fails."
 
-/** EASY is lenient, MEDIUM is the normal bar, HARD is strict; the mission's difficulty picks the wording. */
+/**
+ * EASY is lenient, MEDIUM is the normal bar, HARD is strict; the mission's difficulty picks the wording. All levels
+ * accept a half-made bed: the bed may be large, the sleeping half is what has to be made, and the other half may hold
+ * books, clothes or other items or be left unmade. The blanket/chadar may be spread on the bed or folded/laid on top,
+ * and one or two pillows in the frame are fine.
+ */
 private fun bedPrompt(difficulty: Difficulty): String {
     val criteria = when (difficulty) {
         Difficulty.EASY ->
-            "Be lenient (EASY level). PASS if a bed is visible and mostly made: the blanket, duvet or sheet is spread over most of the mattress. A few wrinkles, or one or two small items like a phone or a pillow out of place, are okay.\n" +
-                "FAIL if the bed is clearly unmade (blanket bunched up or pushed aside, mattress or sheets exposed over a large area), loose items cover a big part of the bed, or no bed is clearly visible."
+            "Be lenient (EASY level). A large bed only needs to be made on at least half of it (for example the side the person sleeps on); the other half may have books, clothes or other items, or be left unmade. PASS if a bed is visible and at least half of it is mostly made: the blanket, chadar, duvet or sheet is spread or laid over that half of the mattress. Wrinkles, one or two small items like a phone, books on the other half, or pillows out of place are okay.\n" +
+                "FAIL if the bed is clearly unmade on both halves (blanket bunched up or pushed aside everywhere, mattress or sheets exposed), no bed is clearly visible, or the photo is too dark or blurry to tell."
         Difficulty.MEDIUM ->
-            "PASS only if the bed is clearly made: the blanket, duvet or sheet is pulled up and covers the mattress neatly, and there are no clothes, bottles, phones, bags or other loose items lying on the bed.\n" +
-                "FAIL if the bed is unmade, the blanket is bunched up or pushed aside, the mattress or sheets are exposed, loose items are lying on the bed, or no bed is clearly visible."
+            "A large bed only needs to be made on at least half of it (for example the side the person sleeps on); the other half may have books, clothes or other items, or be left unmade. The blanket, chadar or duvet may be pulled up over the bed or neatly folded/laid on top of it, and one or two pillows in the frame are fine. PASS only if at least half of the bed is clearly made: the blanket, chadar or duvet covers or is laid neatly on that half, and that half has no loose items lying on it.\n" +
+                "FAIL if neither half of the bed is made (the blanket is bunched up or pushed aside on the whole bed, mattress or sheets exposed), no bed is clearly visible, or the photo is too dark or blurry to tell."
         Difficulty.HARD ->
-            "Be strict (HARD level). PASS only if the bed is neatly made: the blanket or duvet is pulled up smoothly and covers the whole mattress, pillows are arranged, the sheet is not exposed, and there are no clothes, bottles, phones, bags or other loose items on the bed.\n" +
-                "FAIL if the blanket is wrinkled, bunched up or partly off, the mattress or sheets are exposed, the pillows are messy, any loose item is on the bed, or no bed is clearly visible."
+            "Be strict (HARD level). A large bed only needs to be made on at least half of it (for example the side the person sleeps on); the other half may have books, clothes or other items, or be left unmade. The blanket, chadar or duvet may be pulled up over the bed or neatly folded/laid on top of it, and one or two pillows in the frame are fine. PASS only if at least half of the bed is neatly made: the blanket, chadar or duvet on that half is pulled up smoothly or folded/laid neatly on top, with one or two pillows arranged; the sheet is not exposed on that half.\n" +
+                "FAIL if neither half of the bed is properly made, the blanket is wrinkled, bunched up or pushed aside on the whole bed, the mattress or sheets are exposed on both halves, or no bed is clearly visible."
     }
     return "You are checking a wake-up mission from one photo taken on a phone. Mission: the person has made their bed.\n$criteria\n$PROMPT_FORMAT"
 }

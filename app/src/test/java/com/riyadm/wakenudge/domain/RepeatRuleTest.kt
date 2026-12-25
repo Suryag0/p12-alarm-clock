@@ -225,7 +225,7 @@ class RepeatRuleTest {
         assertEquals(Alarm(repeatDaysMask = Alarm.EVERY_DAY_MASK, repeatNthWeekday = 5, repeatNthDay = 7), RepeatRule.normalized(sunday))
         // A cycle and an Nth-weekday pattern together are corrupt: plain weekly.
         assertEquals(Alarm(repeatDaysMask = monWed), RepeatRule.normalized(sunday.copy(cycleOnDays = 2, cycleOffDays = 2)))
-        assertEquals(Alarm(repeatDaysMask = monWed), RepeatRule.normalized(monthlyDay(32)))
+        assertEquals(Alarm(repeatDaysMask = monWed), RepeatRule.normalized(Alarm(repeatDaysMask = monWed, repeatMonthDay = 32)))
         // A one-time alarm has no monthly pattern.
         assertEquals(Alarm(), RepeatRule.normalized(monthlyDay(15).copy(repeatDaysMask = 0)))
     }

@@ -23,11 +23,12 @@ fun signingValue(propKey: String, envKey: String): String? =
 val requireSigning = providers.environmentVariable("WAKENUDGE_REQUIRE_SIGNING").orNull == "true"
 
 // --- Versioning (see docs/RELEASING.md and scripts/compute-version.sh, which implements the same rules) -------------
-// versionName = <major>.<minor>.<N> and versionCode = N. major.minor come from version.properties; N is the number of
-// commits reachable from HEAD, which only ever grows on `main`, so every release can install over the previous one. CI computes
-// both once and passes them in as WAKENUDGE_VERSION_CODE / WAKENUDGE_VERSION_NAME, so the build and the release agree.
+// versionName = <major>.<minor>.<patch> and versionCode = N. major, minor and patch come from version.properties (patch
+// is bumped by hand for every new build); N is the number of commits reachable from HEAD, which only ever grows on
+// `main`, so every release can install over the previous one. CI computes both once and passes them in as
+// WAKENUDGE_VERSION_CODE / WAKENUDGE_VERSION_NAME, so the build and the release agree.
 // Precedence: Gradle property (-Pwakenudge.versionCode / -Pwakenudge.versionName), then the env var, then git. Without
-// git (a source tarball) the code is 1 and the name <major>.<minor>.0.
+// git (a source tarball) the code is 1 and the name <major>.<minor>.<patch>.
 val versionProps = Properties().apply {
     val text = providers.fileContents(rootProject.layout.projectDirectory.file("version.properties")).asText
     load(StringReader(checkNotNull(text.orNull) { "version.properties is missing from the repository root" }))
@@ -37,7 +38,10 @@ fun versionOverride(gradleProperty: String, envVar: String): String? =
 
 val versionMajor = versionProps.getProperty("major")?.trim()?.toIntOrNull()
 val versionMinor = versionProps.getProperty("minor")?.trim()?.toIntOrNull()
-check(versionMajor != null && versionMinor != null) { "version.properties needs numeric major= and minor= entries" }
+val versionPatch = versionProps.getProperty("patch")?.trim()?.toIntOrNull()
+check(versionMajor != null && versionMinor != null && versionPatch != null) {
+    "version.properties needs numeric major=, minor= and patch= entries"
+}
 
 // Only asked for when no override is given. providers.exec keeps this configuration-cache safe: the cache re-runs git
 // and is discarded when the commit count changes.
@@ -61,7 +65,7 @@ val appVersionName: String = versionOverride("wakenudge.versionName", "WAKENUDGE
     if (!Regex("[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.]+)?").matches(it)) {
         throw GradleException("versionName '$it' must look like 1.2.3")
     }
-} ?: "$versionMajor.$versionMinor.${buildNumber ?: 0}"
+} ?: "$versionMajor.$versionMinor.$versionPatch"
 
 tasks.register("printVersion") {
     group = "help"
@@ -326,6 +330,9 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
+
+    // P12: on-device pose landmark detection for push-up / squat rep counting (model bundled in assets, no network).
+    implementation(libs.mediapipe.tasks.vision)
 
     // Read-only sleep from Health Connect. Adds no permission of its own; talks to the phone's Health Connect, never the network.
     implementation(libs.androidx.health.connect.client)

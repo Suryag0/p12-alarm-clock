@@ -372,6 +372,8 @@ private fun countRange(type: MissionType) = when (type) {
     MissionType.PUZZLE, MissionType.QR_BARCODE, MissionType.NFC, MissionType.PHOTO -> CountRange(1, 3, 1)
     MissionType.FOCUS_TAP -> CountRange(1, 5, 1)
     MissionType.LIGHT -> CountRange(1, 1, 1)
+    MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH -> CountRange(1, 1, 1)
+    MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT -> CountRange(3, 30, 1)
 }
 
 private fun countLabel(type: MissionType) = when (type) {
@@ -382,6 +384,7 @@ private fun countLabel(type: MissionType) = when (type) {
     MissionType.STEPS -> R.string.edit_missions_count_steps
     MissionType.SQUATS -> R.string.edit_missions_count_squats
     MissionType.FOCUS_TAP -> R.string.edit_missions_count_rounds
+    MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT -> R.string.edit_missions_count_reps
     else -> R.string.edit_missions_count_times
 }
 

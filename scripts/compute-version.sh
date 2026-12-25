@@ -5,10 +5,10 @@
 #   version_code=57
 #
 # The rules are the same as the ones in app/build.gradle.kts (keep the two in step, and see docs/RELEASING.md):
-#   versionName = <major>.<minor>.<N>   major and minor come from version.properties
-#   versionCode = N                     N = commits reachable from HEAD, which only grows on `main`
+#   versionName = <major>.<minor>.<patch>   major, minor and patch come from version.properties (patch bumped by hand)
+#   versionCode = N                         N = commits reachable from HEAD, which only grows on `main`
 # WAKENUDGE_VERSION_CODE / WAKENUDGE_VERSION_NAME override either value. Without git (a source tarball) the code is 1
-# and the name <major>.<minor>.0.
+# and the name <major>.<minor>.<patch>.
 #
 # --strict is for releases: a stable release must never get a guessed version, so it refuses to run without full git
 # history (a shallow clone counts too few commits and could produce a versionCode that went backwards, and Android will
@@ -34,7 +34,8 @@ prop() { # prop <key>: the value from version.properties
 [[ -f version.properties ]] || fail "version.properties is missing"
 major=$(prop major)
 minor=$(prop minor)
-[[ $major =~ ^[0-9]+$ && $minor =~ ^[0-9]+$ ]] || fail "version.properties needs numeric major= and minor= entries (found '$major' / '$minor')"
+patch=$(prop patch)
+[[ $major =~ ^[0-9]+$ && $minor =~ ^[0-9]+$ && $patch =~ ^[0-9]+$ ]] || fail "version.properties needs numeric major=, minor= and patch= entries (found '$major' / '$minor' / '$patch')"
 
 count=""
 if command -v git > /dev/null 2>&1 && git rev-parse --git-dir > /dev/null 2>&1; then
@@ -63,7 +64,7 @@ else
   version_code=1
 fi
 
-version_name=${name_override:-$major.$minor.${n:-0}}
+version_name=${name_override:-$major.$minor.$patch}
 [[ $version_name =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || fail "versionName '$version_name' must look like 1.2.3"
 
 echo "version_name=$version_name"

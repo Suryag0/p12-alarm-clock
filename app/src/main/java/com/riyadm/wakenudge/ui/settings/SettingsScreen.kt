@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Accessibility
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BeachAccess
 import androidx.compose.material.icons.outlined.Code
@@ -60,6 +61,7 @@ class SettingsNav(
     val appearance: () -> Unit,
     val audio: () -> Unit,
     val timers: () -> Unit,
+    val ai: () -> Unit,
 )
 
 /**
@@ -161,6 +163,19 @@ fun SettingsScreen(nav: SettingsNav, modifier: Modifier = Modifier, viewModel: S
                             onCheckedChange = { on -> viewModel.update { it.copy(automationEvents = on) } },
                             shape = shape,
                         )
+                    }
+                }
+            }
+            item {
+                SectionTitle(stringResource(R.string.settings_ai_section))
+                SettingsGroup {
+                    item { shape ->
+                        val summary = if (s.aiBaseUrl.isNotBlank() && s.aiModel.isNotBlank()) {
+                            stringResource(R.string.settings_ai_summary_on, s.aiModel)
+                        } else {
+                            stringResource(R.string.settings_ai_summary_off)
+                        }
+                        NavRow(stringResource(R.string.settings_ai_page), shape, nav.ai, summary = summary, icon = Icons.Outlined.AutoAwesome)
                     }
                 }
             }

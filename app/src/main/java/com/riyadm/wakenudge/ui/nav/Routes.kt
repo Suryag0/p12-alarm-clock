@@ -43,3 +43,6 @@ data class AlarmEditRoute(
 @Serializable data object AudioSettingsRoute
 @Serializable data object TimerSettingsRoute
 @Serializable data object ProtectionRoute
+
+/** P12: OpenAI-compatible vision endpoint for the AI photo missions. */
+@Serializable data object AiSettingsRoute

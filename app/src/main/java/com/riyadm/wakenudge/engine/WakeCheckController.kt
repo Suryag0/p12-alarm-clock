@@ -191,7 +191,7 @@ class WakeCheckController @Inject constructor(
     /** A delete-after-use alarm waits for its check to end (it may have to ring again); now it can go. */
     private suspend fun deleteIfUsedUp(alarmId: Long) {
         val alarm = alarms.getAlarm(alarmId) ?: return
-        if (alarm.deleteAfterUse && !alarm.isRepeating && !alarm.enabled) {
+        if (alarm.deleteAfterUse && !alarm.enabled) {
             alarms.delete(alarmId)
             pending.cancel(TriggerKind.ALARM, alarmId)
             diagnostics.info("WakeCheck", "alarm $alarmId deleted after use, now that its check is over")

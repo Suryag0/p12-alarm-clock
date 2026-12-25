@@ -162,6 +162,7 @@ class MissionPickerTest {
             listOf(
                 MissionType.MATH, MissionType.MEMORY, MissionType.TYPING, MissionType.QR_BARCODE, MissionType.NFC, MissionType.SHAKE,
                 MissionType.STEPS, MissionType.SQUATS, MissionType.PUZZLE, MissionType.PHOTO, MissionType.FOCUS_TAP, MissionType.LIGHT,
+                MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH, MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT,
             ),
             MissionType.entries,
         )

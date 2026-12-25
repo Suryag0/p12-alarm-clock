@@ -260,7 +260,8 @@
     <string name="extras_upcoming">Heads-up before it rings</string>
     <string name="extras_upcoming_hint">Shows a notification with a quick skip button.</string>
     <string name="extras_delete_after">Delete after it rings</string>
-    <string name="extras_delete_after_hint">Removes this one-time alarm once you dismiss it.</string>
+    <string name="extras_delete_after_hint">Removes this alarm once you dismiss it.</string>
+    <string name="edit_missions_count_reps">Reps</string>
 
     <!-- World clock formatting -->
     <string name="clock_same_time">Same time</string>

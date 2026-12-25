@@ -1154,7 +1154,7 @@ class RingController @Inject constructor(
             // a snooze, and counting from zero again would let it re-ring past its limit).
             wakeChecks.startAfterDismissal(alarm, eventId, wakeChecks.reRingsFor(alarm.id, eventId))
         }
-        if (alarm.deleteAfterUse && !alarm.isRepeating) {
+        if (alarm.deleteAfterUse) {
             if (alarm.wakeCheck.enabled) {
                 // The "Still awake?" check needs the alarm to ask about and to ring again: it is kept, switched off,
                 // and the check deletes it when it is over.

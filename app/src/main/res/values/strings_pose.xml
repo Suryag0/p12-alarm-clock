@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P12: on-device camera pose rep-counting missions (push-up, squat). UI strings are appended below. -->
+    <string name="mission_title_pose_pushup">Push-ups (camera)</string>
+    <string name="mission_desc_pose_pushup">Camera counts your push-ups on the floor until you reach the target.</string>
+    <string name="mission_title_pose_squat">Squats (camera)</string>
+    <string name="mission_desc_pose_squat">Camera counts your squats until you reach the target.</string>
+
+    <string name="mission_pose_pushup_prompt">Do your push-ups</string>
+    <string name="mission_pose_pushup_hint">Set the phone on the floor or against something so the camera sees your whole body from the side. Lower your chest, then push back up.</string>
+    <string name="mission_pose_squat_prompt">Do your squats</string>
+    <string name="mission_pose_squat_hint">Set the phone a few steps away so the camera sees your whole body from the side. Squat down, then stand back up.</string>
+    <string name="mission_pose_permission_rationale">WakeNudge uses the camera to count your reps right on this phone. Nothing is recorded, saved or sent anywhere.</string>
+    <string name="mission_pose_reps">%1$d / %2$d reps</string>
+    <string name="mission_pose_cue_nobody">Step into view</string>
+    <string name="mission_pose_cue_down">Go down</string>
+    <string name="mission_pose_cue_pushup">Push up</string>
+    <string name="mission_pose_cue_squat_up">Stand up</string>
+    <string name="mission_pose_cue_done">Great work</string>
+    <string name="mission_pose_model_failed_title">Pose tracking unavailable</string>
+    <string name="mission_pose_model_failed_body">The on-device pose model could not be loaded on this phone. A backup mission will take over.</string>
+</resources>

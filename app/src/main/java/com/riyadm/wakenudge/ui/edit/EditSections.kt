@@ -898,16 +898,14 @@ fun ExtrasSection(alarm: Alarm, enabled: Boolean, onChange: ((Alarm) -> Alarm) -
                 shape = shape, enabled = enabled,
             )
         }
-        if (!alarm.isRepeating) {
-            item { shape ->
-                SwitchRow(
-                    title = stringResource(R.string.extras_delete_after),
-                    subtitle = stringResource(R.string.extras_delete_after_hint),
-                    checked = alarm.deleteAfterUse,
-                    onCheckedChange = { on -> onChange { it.copy(deleteAfterUse = on) } },
-                    shape = shape, enabled = enabled,
-                )
-            }
+        item { shape ->
+            SwitchRow(
+                title = stringResource(R.string.extras_delete_after),
+                subtitle = stringResource(R.string.extras_delete_after_hint),
+                checked = alarm.deleteAfterUse,
+                onCheckedChange = { on -> onChange { it.copy(deleteAfterUse = on) } },
+                shape = shape, enabled = enabled,
+            )
         }
     }
 }

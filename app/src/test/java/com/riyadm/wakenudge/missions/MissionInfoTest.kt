@@ -57,6 +57,9 @@ class MissionInfoTest {
     @Test fun `camera missions require the camera permission and the others do not`() {
         assertEquals(Manifest.permission.CAMERA, MissionInfo.requiredPermission(MissionType.QR_BARCODE))
         assertEquals(Manifest.permission.CAMERA, MissionInfo.requiredPermission(MissionType.PHOTO))
+        for (type in listOf(MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH, MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT)) {
+            assertEquals("$type", Manifest.permission.CAMERA, MissionInfo.requiredPermission(type))
+        }
         for (type in listOf(MissionType.MATH, MissionType.MEMORY, MissionType.TYPING, MissionType.NFC, MissionType.SHAKE, MissionType.SQUATS, MissionType.PUZZLE, MissionType.LIGHT)) {
             assertNull("$type", MissionInfo.requiredPermission(type))
         }

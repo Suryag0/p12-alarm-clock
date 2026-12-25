@@ -35,3 +35,10 @@
 
 # Room creates the independent sleep sounds settings database by name.
 -keep class com.riyadm.wakenudge.engine.sounds.SleepSoundsDatabase_Impl { public <init>(); }
+
+# MediaPipe Tasks (pose landmarker for the push-up / squat missions): the native layer reaches its Java and generated
+# protobuf classes by name, and protobuf-lite builds its messages reflectively, so keep both packages intact in the
+# minified release build.
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.mediapipe.**

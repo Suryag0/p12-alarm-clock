@@ -60,8 +60,12 @@ import com.riyadm.wakenudge.R
 import com.riyadm.wakenudge.domain.model.AntiOversleepSettings
 import com.riyadm.wakenudge.domain.model.MissionConfig
 import com.riyadm.wakenudge.domain.model.MissionType
+import com.riyadm.wakenudge.missions.ai.AiBedMission
+import com.riyadm.wakenudge.missions.ai.AiBrushMission
 import com.riyadm.wakenudge.missions.focus.FocusMission
 import com.riyadm.wakenudge.missions.light.LightMission
+import com.riyadm.wakenudge.missions.pose.PosePushupMission
+import com.riyadm.wakenudge.missions.pose.PoseSquatMission
 import com.riyadm.wakenudge.missions.math.MathMission
 import com.riyadm.wakenudge.missions.memory.MemoryMission
 import com.riyadm.wakenudge.missions.nfc.NfcMission
@@ -326,6 +330,10 @@ private fun MissionContent(config: MissionConfig, onInteraction: () -> Unit, onD
             MissionType.PHOTO -> PhotoMission(config, onInteraction, onDone)
             MissionType.FOCUS_TAP -> FocusMission(config, onInteraction, onDone)
             MissionType.LIGHT -> LightMission(config, onInteraction, onDone)
+            MissionType.AI_BED_MAKE -> AiBedMission(config, onInteraction, onDone)
+            MissionType.AI_BRUSH_TEETH -> AiBrushMission(config, onInteraction, onDone)
+            MissionType.POSE_PUSHUP -> PosePushupMission(config, onInteraction, onDone)
+            MissionType.POSE_SQUAT -> PoseSquatMission(config, onInteraction, onDone)
     }
 }
 

@@ -21,6 +21,14 @@ enum class MissionType(val defaultCount: Int, val needsSetup: Boolean) {
     FOCUS_TAP(defaultCount = 3, needsSetup = false),
     /** Make the room bright for a few seconds; the level sets how bright and how long, so the count is always 1. Appended too. */
     LIGHT(defaultCount = 1, needsSetup = false),
+    /** P12: photo checked by an AI vision model (OpenAI-compatible endpoint set in AI settings). Appended. */
+    AI_BED_MAKE(defaultCount = 1, needsSetup = false),
+    /** P12: photo before, 1.5-minute brush timer, photo after, both checked by AI. Appended. */
+    AI_BRUSH_TEETH(defaultCount = 1, needsSetup = false),
+    /** P12: on-device MediaPipe pose rep counting (shoulder-elbow-wrist angle). Appended. */
+    POSE_PUSHUP(defaultCount = 10, needsSetup = false),
+    /** P12: on-device MediaPipe pose rep counting (hip-knee-ankle angle). Appended. */
+    POSE_SQUAT(defaultCount = 10, needsSetup = false),
 }
 
 /** Sub-games of the puzzle mission, stored in [MissionConfig.params] under [MissionConfig.PARAM_PUZZLE]. */

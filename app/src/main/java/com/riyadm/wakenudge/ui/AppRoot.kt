@@ -57,6 +57,7 @@ import com.riyadm.wakenudge.ui.health.HealthBadge
 import com.riyadm.wakenudge.ui.health.HealthBanner
 import com.riyadm.wakenudge.ui.health.HealthScreen
 import com.riyadm.wakenudge.ui.nav.AboutRoute
+import com.riyadm.wakenudge.ui.nav.AiSettingsRoute
 import com.riyadm.wakenudge.ui.nav.AlarmEditRoute
 import com.riyadm.wakenudge.ui.nav.AlarmsRoute
 import com.riyadm.wakenudge.ui.nav.AppearanceSettingsRoute
@@ -90,6 +91,7 @@ import com.riyadm.wakenudge.ui.nav.TimerSettingsRoute
 import com.riyadm.wakenudge.ui.nav.WorldClockRoute
 import com.riyadm.wakenudge.ui.onboarding.OnboardingScreen
 import com.riyadm.wakenudge.ui.settings.AboutScreen
+import com.riyadm.wakenudge.ui.settings.AiSettingsScreen
 import com.riyadm.wakenudge.ui.settings.AppearanceSettingsScreen
 import com.riyadm.wakenudge.ui.settings.AudioSettingsScreen
 import com.riyadm.wakenudge.ui.settings.DefaultsScreen
@@ -269,6 +271,7 @@ private fun AppNavHost(nav: NavHostController) {
                     appearance = dropUnlessResumed { nav.navigate(AppearanceSettingsRoute) },
                     audio = dropUnlessResumed { nav.navigate(AudioSettingsRoute) },
                     timers = dropUnlessResumed { nav.navigate(TimerSettingsRoute) },
+                    ai = dropUnlessResumed { nav.navigate(AiSettingsRoute) },
                 ),
             )
         }
@@ -282,6 +285,7 @@ private fun AppNavHost(nav: NavHostController) {
         composable<AppearanceSettingsRoute> { AppearanceSettingsScreen(onBack = dropUnlessResumed { nav.popBackStack() }) }
         composable<AudioSettingsRoute> { AudioSettingsScreen(onBack = dropUnlessResumed { nav.popBackStack() }) }
         composable<TimerSettingsRoute> { TimerSettingsScreen(onBack = dropUnlessResumed { nav.popBackStack() }) }
+        composable<AiSettingsRoute> { AiSettingsScreen(onBack = dropUnlessResumed { nav.popBackStack() }) }
     }
 }
 

@@ -133,17 +133,24 @@ data class AppSettings(
      * dismissed, and when the still-awake check passes or fails. Off by default: other apps would see the alarm labels.
      */
     val automationEvents: Boolean = false,
+    /** P12: OpenAI-compatible AI vision endpoint for the bed-made and brush-teeth missions. Empty = not set up. */
+    val aiBaseUrl: String = "",
+    val aiApiKey: String = "",
+    val aiModel: String = "",
 ) {
     /**
-     * The three update fields and the automation-events switch describe this installation, not the user's alarm setup, so
-     * a backup neither carries them nor changes them: a restore must not quietly switch update checks on or off, forget a
-     * skipped version, or start telling other apps about alarms.
+     * The three update fields, the automation-events switch and the AI credentials describe this installation, not the
+     * user's alarm setup, so a backup neither carries them nor changes them: a restore must not quietly switch update
+     * checks on or off, forget a skipped version, start telling other apps about alarms, or leak the API key.
      */
     fun withUpdateStateOf(installed: AppSettings): AppSettings = copy(
         updateChecksEnabled = installed.updateChecksEnabled,
         lastUpdateCheckAt = installed.lastUpdateCheckAt,
         skippedUpdateVersion = installed.skippedUpdateVersion,
         automationEvents = installed.automationEvents,
+        aiBaseUrl = installed.aiBaseUrl,
+        aiApiKey = installed.aiApiKey,
+        aiModel = installed.aiModel,
     )
 
     /** This settings object as a backup records it: update state back at its defaults. */

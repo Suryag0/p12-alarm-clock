@@ -9,7 +9,11 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.Bed
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Keyboard
@@ -47,6 +51,10 @@ object MissionInfo {
         MissionType.PHOTO -> R.string.mission_title_photo
         MissionType.FOCUS_TAP -> R.string.mission_title_focus
         MissionType.LIGHT -> R.string.mission_light_title
+        MissionType.AI_BED_MAKE -> R.string.mission_title_ai_bed
+        MissionType.AI_BRUSH_TEETH -> R.string.mission_title_ai_brush
+        MissionType.POSE_PUSHUP -> R.string.mission_title_pose_pushup
+        MissionType.POSE_SQUAT -> R.string.mission_title_pose_squat
     }
 
     @StringRes
@@ -63,6 +71,10 @@ object MissionInfo {
         MissionType.PHOTO -> R.string.mission_desc_photo
         MissionType.FOCUS_TAP -> R.string.mission_desc_focus
         MissionType.LIGHT -> R.string.mission_light_desc
+        MissionType.AI_BED_MAKE -> R.string.mission_desc_ai_bed
+        MissionType.AI_BRUSH_TEETH -> R.string.mission_desc_ai_brush
+        MissionType.POSE_PUSHUP -> R.string.mission_desc_pose_pushup
+        MissionType.POSE_SQUAT -> R.string.mission_desc_pose_squat
     }
 
     fun icon(type: MissionType): ImageVector = when (type) {
@@ -78,6 +90,10 @@ object MissionInfo {
         MissionType.PHOTO -> Icons.Filled.PhotoCamera
         MissionType.FOCUS_TAP -> Icons.Filled.TouchApp
         MissionType.LIGHT -> Icons.Filled.Lightbulb
+        MissionType.AI_BED_MAKE -> Icons.Filled.Bed
+        MissionType.AI_BRUSH_TEETH -> Icons.Filled.Brush
+        MissionType.POSE_PUSHUP -> Icons.Filled.AccessibilityNew
+        MissionType.POSE_SQUAT -> Icons.Filled.DirectionsRun
     }
 
     /**
@@ -85,7 +101,8 @@ object MissionInfo {
      * Android 10+ (and can still count with the motion sensor if the user declines).
      */
     fun requiredPermission(type: MissionType): String? = when (type) {
-        MissionType.QR_BARCODE, MissionType.PHOTO -> Manifest.permission.CAMERA
+        MissionType.QR_BARCODE, MissionType.PHOTO, MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH,
+        MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT -> Manifest.permission.CAMERA
         MissionType.STEPS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Manifest.permission.ACTIVITY_RECOGNITION else null
         else -> null
     }
@@ -93,7 +110,8 @@ object MissionInfo {
     /** Whether the phone has the hardware the mission needs; unsupported missions should not be offered or enforced. */
     fun isSupported(context: Context, type: MissionType): Boolean = when (type) {
         MissionType.MATH, MissionType.MEMORY, MissionType.TYPING, MissionType.PUZZLE, MissionType.FOCUS_TAP -> true
-        MissionType.QR_BARCODE, MissionType.PHOTO -> context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+        MissionType.QR_BARCODE, MissionType.PHOTO, MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH,
+        MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT -> context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
         MissionType.NFC -> NfcAdapter.getDefaultAdapter(context) != null
         MissionType.SHAKE, MissionType.SQUATS -> context.hasSensor(Sensor.TYPE_ACCELEROMETER)
         MissionType.STEPS -> context.hasSensor(Sensor.TYPE_STEP_COUNTER) || context.hasSensor(Sensor.TYPE_STEP_DETECTOR) ||
@@ -107,11 +125,14 @@ object MissionInfo {
      */
     val pickerOrder: List<MissionType> = listOf(
         MissionType.QR_BARCODE, MissionType.NFC, MissionType.FOCUS_TAP, MissionType.MEMORY, MissionType.PUZZLE, MissionType.TYPING,
-        MissionType.MATH, MissionType.LIGHT, MissionType.PHOTO, MissionType.STEPS, MissionType.SQUATS, MissionType.SHAKE,
+        MissionType.MATH, MissionType.LIGHT, MissionType.PHOTO, MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH,
+        MissionType.STEPS, MissionType.SQUATS, MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT, MissionType.SHAKE,
     )
 
     /** Missions that need the phone moved with the body. */
-    val PHYSICAL: Set<MissionType> = setOf(MissionType.SHAKE, MissionType.STEPS, MissionType.SQUATS)
+    val PHYSICAL: Set<MissionType> = setOf(
+        MissionType.SHAKE, MissionType.STEPS, MissionType.SQUATS, MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT,
+    )
 
     /** Missions that are a race against time when played on sight: shapes that come and go, a sequence that flashes. */
     val TIMED: Set<MissionType> = setOf(MissionType.FOCUS_TAP, MissionType.MEMORY)
@@ -128,12 +149,14 @@ object MissionInfo {
         MissionType.PHOTO -> R.string.mission_note_photo
         MissionType.STEPS -> R.string.mission_note_steps
         MissionType.LIGHT -> R.string.mission_light_note
+        MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH -> R.string.mission_note_ai
         else -> null
     }
 
     @StringRes
     fun unsupportedReasonRes(type: MissionType): Int = when (type) {
-        MissionType.QR_BARCODE, MissionType.PHOTO -> R.string.mission_unsupported_camera
+        MissionType.QR_BARCODE, MissionType.PHOTO, MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH,
+        MissionType.POSE_PUSHUP, MissionType.POSE_SQUAT -> R.string.mission_unsupported_camera
         MissionType.NFC -> R.string.mission_unsupported_nfc
         MissionType.SHAKE, MissionType.SQUATS, MissionType.STEPS -> R.string.mission_unsupported_motion
         MissionType.LIGHT -> R.string.mission_light_unsupported

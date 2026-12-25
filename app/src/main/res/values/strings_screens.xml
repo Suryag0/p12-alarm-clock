@@ -180,11 +180,11 @@
     <string name="about_tagline">A free, open-source alarm clock that gets you out of bed — and keeps your data to itself.</string>
     <string name="about_privacy">Privacy</string>
     <string name="about_offline">Works offline</string>
-    <string name="about_offline_body">Alarms, timers and everything else run on this phone. The only thing that goes online is the optional update check under Updates, which you can switch off.</string>
+    <string name="about_offline_body">Alarms, timers and everything else run on this phone. The only thing that goes online is the optional update check under Updates and the optional AI check for the Bed made and Brush teeth missions; both can be switched off.</string>
     <string name="about_no_tracking">No ads, accounts or tracking</string>
     <string name="about_no_tracking_body">There is nothing to sign up for and nothing to pay. Your alarms and history stay on this phone, and the update check sends nothing about you.</string>
     <string name="about_permissions">Permissions only when needed</string>
-    <string name="about_permissions_body">Camera, activity recognition, NFC, calendar and sleep from Health Connect are requested only when you use a feature that needs them. WakeNudge also has internet access, used only for the optional update check.</string>
+    <string name="about_permissions_body">Camera, activity recognition, NFC, calendar and sleep from Health Connect are requested only when you use a feature that needs them. WakeNudge also has internet access, used only for the optional update check and the optional AI check for the Bed made and Brush teeth missions.</string>
     <string name="about_license">License</string>
     <string name="about_license_name">Apache License 2.0</string>
     <string name="about_license_body">You are free to use, study, change and share this app. The source code is public.</string>
@@ -201,7 +201,7 @@
     <string name="onboarding_missions_title">Missions, not mashing</string>
     <string name="onboarding_missions_body">Pick how hard each alarm is: Easy, Normal, Hard or No mercy. From Normal up, you finish a mission to stop it: a sum, a code in another room, a quick game. Change it on any alarm, any time it isn\'t about to ring.</string>
     <string name="onboarding_privacy_title">Private by design</string>
-    <string name="onboarding_privacy_body">No ads, no accounts, no tracking. The only time WakeNudge goes online is an optional update check (at most once an hour), which you can switch off in About. Everything else stays on your phone.</string>
+    <string name="onboarding_privacy_body">No ads, no accounts, no tracking. The only times WakeNudge goes online are an optional update check (at most once an hour) and the optional AI check for the Bed made and Brush teeth missions; both can be switched off in About. Everything else stays on your phone.</string>
     <string name="onboarding_permissions_title">One last thing</string>
     <string name="onboarding_permissions_body">These make sure your alarm can wake you. You can change them later in Alarm health.</string>
     <string name="onboarding_perm_notifications">Notifications</string>

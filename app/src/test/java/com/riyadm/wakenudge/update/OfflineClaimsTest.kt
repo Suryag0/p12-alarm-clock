@@ -42,9 +42,11 @@ class OfflineClaimsTest {
     }
 
     @Test fun `text about going online names the update check and says it is optional`() {
-        // The Updates section's own strings are the update check; everything else that mentions going online must say so.
+        // The Updates section's own strings are the update check, and the AI mission's own strings describe the
+        // optional AI check; everything else that mentions going online must name what for and say it is optional.
         val online = strings.filter { (name, text) ->
-            !name.startsWith("update_") && (text.contains("internet", ignoreCase = true) || text.contains("goes online", ignoreCase = true))
+            !name.startsWith("update_") && !name.startsWith("mission_ai_") &&
+                (text.contains("internet", ignoreCase = true) || text.contains("goes online", ignoreCase = true))
         }
         assertTrue("expected the privacy wording to mention going online", online.keys.containsAll(listOf("about_offline_body", "onboarding_privacy_body", "about_permissions_body")))
         online.forEach { (name, text) ->

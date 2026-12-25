@@ -5,7 +5,7 @@
     <string name="mission_desc_ai_bed">Take a photo of your bed; AI checks that it is made.</string>
     <string name="mission_title_ai_brush">Brush teeth (AI photos)</string>
     <string name="mission_desc_ai_brush">Photo of brushing, a 1.5-minute brush timer, then a second photo; AI checks both.</string>
-    <string name="mission_note_ai">Needs the AI endpoint set in Settings → AI check and an internet connection.</string>
+    <string name="mission_ai_note">Needs the AI endpoint set in Settings → AI check and an internet connection.</string>
 
     <!-- Mission UI: shared -->
     <string name="mission_ai_camera_rationale">WakeNudge takes one photo for this mission and sends it to the AI endpoint you set up in Settings → AI check. The photo is not saved on the phone.</string>

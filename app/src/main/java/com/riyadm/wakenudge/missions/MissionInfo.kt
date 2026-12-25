@@ -149,7 +149,7 @@ object MissionInfo {
         MissionType.PHOTO -> R.string.mission_note_photo
         MissionType.STEPS -> R.string.mission_note_steps
         MissionType.LIGHT -> R.string.mission_light_note
-        MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH -> R.string.mission_note_ai
+        MissionType.AI_BED_MAKE, MissionType.AI_BRUSH_TEETH -> R.string.mission_ai_note
         else -> null
     }
 

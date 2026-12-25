@@ -72,6 +72,8 @@ fun ClockDialPicker(
     val hourDown = stringResource(R.string.dial_hour_down)
     val minuteUp = stringResource(R.string.dial_minute_up)
     val minuteDown = stringResource(R.string.dial_minute_down)
+    val locale = currentLocale()
+    val stateText = TimeText.format(hour, minute, is24, locale)
     val hourNow by rememberUpdatedState(hour)
     val minuteNow by rememberUpdatedState(minute)
     val is24Now by rememberUpdatedState(is24)
@@ -146,7 +148,7 @@ fun ClockDialPicker(
                 .size(diameter)
                 .semantics {
                     contentDescription = dialDescription
-                    stateDescription = "%02d:%02d".format(hour, minute)
+                    stateDescription = stateText
                     if (enabled) {
                         customActions = listOf(
                             CustomAccessibilityAction(hourUp) { changeNow((hour + 1) % 24, minute); true },

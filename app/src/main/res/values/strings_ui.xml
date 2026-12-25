@@ -141,10 +141,7 @@
     <!-- P12: editor time-card mode switcher -->
     <string name="time_mode_scroll">Scroll</string>
     <string name="time_mode_dial">Dial</string>
-    <string name="time_mode_type">Type</string>
     <string name="dial_description">Clock dial</string>
-    <string name="dial_hour_hand">Hour</string>
-    <string name="dial_minute_hand">Minute</string>
     <string name="dial_hour_up">Hour up</string>
     <string name="dial_hour_down">Hour down</string>
     <string name="dial_minute_up">Minute up</string>

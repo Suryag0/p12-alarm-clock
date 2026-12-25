@@ -1,7 +1,6 @@
 package com.riyadm.wakenudge.ui.alarms
 
 import com.riyadm.wakenudge.ui.util.currentLocale
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,8 +41,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.riyadm.wakenudge.R
 import com.riyadm.wakenudge.core.TimeText
 import com.riyadm.wakenudge.domain.model.AppSettings
@@ -56,6 +59,10 @@ import com.riyadm.wakenudge.ui.theme.rememberInteractionSource
 import com.riyadm.wakenudge.ui.util.Formatters
 import com.riyadm.wakenudge.ui.util.rememberIs24Hour
 import java.time.ZonedDateTime
+
+/** Compact list-card time: the stock-clock look (a ~40 sp time over one or two small detail lines). */
+private val CardTime = ClockType.Card.copy(fontSize = 40.sp, lineHeight = 42.sp, letterSpacing = (-1).sp)
+private val CardSuffixCompact = ClockType.CardSuffix.copy(fontSize = 16.sp, lineHeight = 20.sp)
 
 @Composable
 fun AlarmCard(
@@ -97,10 +104,29 @@ fun AlarmCard(
     val switchLabel = stringResource(R.string.cd_alarm_switch, listOfNotNull(spokenTime, title).joinToString(", "))
     val editLabel = stringResource(R.string.cd_edit_alarm)
 
+    // Everything under the time on one wrapped line: repeat first (never cut before a long label), then label, status,
+    // level and the extra badges. The status keeps its emphasis colour inside the line.
+    val baseColor = scheme.onSurfaceVariant.copy(alpha = contentAlpha)
+    val statusColor = status.tint(scheme).copy(alpha = contentAlpha)
+    val secondary = buildAnnotatedString {
+        withStyle(SpanStyle(color = baseColor)) { append(repeat) }
+        if (title != null) {
+            withStyle(SpanStyle(color = baseColor)) { append(" · "); append(title) }
+        }
+        if (status.text.isNotBlank()) {
+            withStyle(SpanStyle(color = baseColor)) { append(" · ") }
+            withStyle(SpanStyle(color = statusColor)) { append(status.text) }
+        }
+        withStyle(SpanStyle(color = baseColor)) { append(" · "); append(level) }
+        if (extras.isNotEmpty()) {
+            withStyle(SpanStyle(color = baseColor)) { append(" · "); append(extras) }
+        }
+    }
+
     Surface(
         onClick = onClick,
         interactionSource = interaction,
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(20.dp),
         color = if (on) scheme.surfaceContainerHigh else scheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
@@ -111,65 +137,46 @@ fun AlarmCard(
                 onClick(label = editLabel) { onClick(); true }
             },
     ) {
-        Column(Modifier.padding(start = 24.dp, end = 12.dp, top = 18.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        AnimatedClockText(
-                            text = digits, style = ClockType.Card,
-                            color = scheme.onSurface.copy(alpha = contentAlpha), spokenText = digits,
+        Row(
+            Modifier.padding(start = 14.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    AnimatedClockText(
+                        text = digits, style = CardTime,
+                        color = scheme.onSurface.copy(alpha = contentAlpha), spokenText = digits,
+                    )
+                    if (suffix.isNotEmpty()) {
+                        Text(
+                            suffix, style = CardSuffixCompact, color = scheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                            modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
                         )
-                        if (suffix.isNotEmpty()) {
-                            Text(
-                                suffix, style = ClockType.CardSuffix, color = scheme.onSurfaceVariant.copy(alpha = contentAlpha),
-                                modifier = Modifier.padding(start = 6.dp, bottom = 10.dp),
-                            )
-                        }
                     }
-                    // The days first: a long label is cut short with an ellipsis, never the days it repeats on.
-                    Text(
-                        text = if (title != null) "$repeat · $title" else repeat,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = scheme.onSurfaceVariant.copy(alpha = contentAlpha),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
-                Box(Modifier.padding(end = 8.dp)) {
-                    ExpressiveSwitch(
-                        checked = alarm.enabled && on,
-                        onCheckedChange = if (item.lockedMinutes != null && alarm.enabled) null else onToggle,
-                        // Among many cards, "On, switch" alone does not say which alarm it is.
-                        modifier = Modifier.semantics { contentDescription = switchLabel },
-                    )
-                }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                     status.icon?.let {
-                        Icon(it, null, tint = status.tint(scheme), modifier = Modifier.size(18.dp))
+                        Icon(it, null, tint = statusColor, modifier = Modifier.size(14.dp))
                     }
-                    Text(status.text, style = MaterialTheme.typography.bodyMedium, color = status.tint(scheme), maxLines = 2)
-                }
-                CardMenu(item, onSkipNext, onClearSkip, onDuplicate, onDelete)
-            }
-            androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                // How hard it is, as a chip: the first thing to know about an alarm after its time.
-                Surface(shape = RoundedCornerShape(50), color = scheme.secondaryContainer.copy(alpha = if (on) 1f else 0.6f)) {
                     Text(
-                        level, style = MaterialTheme.typography.labelMedium, color = scheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        text = secondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = baseColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = if (status.icon != null) 4.dp else 0.dp),
                     )
                 }
-                if (extras.isNotEmpty()) {
-                    Text(extras, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant.copy(alpha = contentAlpha))
-                }
             }
+            Box(Modifier.padding(start = 4.dp)) {
+                ExpressiveSwitch(
+                    checked = alarm.enabled && on,
+                    onCheckedChange = if (item.lockedMinutes != null && alarm.enabled) null else onToggle,
+                    // Among many cards, "On, switch" alone does not say which alarm it is.
+                    modifier = Modifier.semantics { contentDescription = switchLabel },
+                )
+            }
+            CardMenu(item, onSkipNext, onClearSkip, onDuplicate, onDelete)
         }
     }
 }
@@ -252,4 +259,3 @@ private fun CardMenu(item: AlarmItem, onSkipNext: () -> Unit, onClearSkip: () ->
         }
     }
 }
-

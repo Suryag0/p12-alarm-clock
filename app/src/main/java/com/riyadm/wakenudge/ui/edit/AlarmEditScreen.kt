@@ -376,17 +376,17 @@ private fun TimeCard(alarm: Alarm, upcoming: List<java.time.ZonedDateTime>, is24
     val setTime: (Int, Int) -> Unit = { h, m -> if (enabled) update { it.copy(hour = h, minute = m) } }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(36.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(vertical = 16.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.padding(vertical = 10.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TimeModeChip(stringResource(R.string.time_mode_scroll), TimeMode.SCROLL, mode, enabled) { mode = it }
                 TimeModeChip(stringResource(R.string.time_mode_dial), TimeMode.DIAL, mode, enabled) { mode = it }
             }
             when (mode) {
-                TimeMode.SCROLL -> AlarmTimePicker(alarm.hour, alarm.minute, is24, onChange = setTime, enabled = enabled, modifier = Modifier.padding(top = 4.dp))
-                TimeMode.DIAL -> ClockDialPicker(alarm.hour, alarm.minute, is24, onChange = setTime, enabled = enabled)
+                TimeMode.SCROLL -> AlarmTimePicker(alarm.hour, alarm.minute, is24, onChange = setTime, enabled = enabled, modifier = Modifier.padding(top = 2.dp))
+                TimeMode.DIAL -> ClockDialPicker(alarm.hour, alarm.minute, is24, onChange = setTime, enabled = enabled, modifier = Modifier.fillMaxWidth().padding(top = 2.dp))
             }
             TextButton(onClick = { typing = true }, enabled = enabled) {
                 Icon(Icons.Outlined.Edit, null, Modifier.padding(end = 8.dp))
@@ -401,7 +401,7 @@ private fun TimeCard(alarm: Alarm, upcoming: List<java.time.ZonedDateTime>, is24
                 style = MaterialTheme.typography.titleMedium,
                 // "Will not ring" is a problem to fix before saving, not information.
                 color = if (first != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 2.dp),
             )
             if (upcoming.size > 1) {
                 Text(
@@ -425,7 +425,7 @@ private fun TimeModeChip(label: String, value: TimeMode, current: TimeMode, enab
         selected = current == value,
         onClick = { onPick(value) },
         enabled = enabled,
-        label = { Text(label) },
+        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
     )
 }
 

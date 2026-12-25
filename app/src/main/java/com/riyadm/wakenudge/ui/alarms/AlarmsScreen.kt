@@ -1,19 +1,12 @@
 package com.riyadm.wakenudge.ui.alarms
 
 import androidx.compose.ui.semantics.heading
-import androidx.compose.material3.Surface
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,22 +17,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.BeachAccess
 import androidx.compose.material.icons.outlined.FolderSpecial
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -52,6 +42,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,19 +56,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.riyadm.wakenudge.R
 import com.riyadm.wakenudge.core.TimeText
 import com.riyadm.wakenudge.ui.components.AnimatedClockText
-import com.riyadm.wakenudge.ui.components.HeroCard
-import com.riyadm.wakenudge.ui.components.rememberReduceMotion
 import com.riyadm.wakenudge.ui.components.topLevelInsets
 import com.riyadm.wakenudge.ui.theme.Blobs
 import com.riyadm.wakenudge.ui.theme.ClockType
@@ -87,6 +77,11 @@ import com.riyadm.wakenudge.ui.theme.pressScale
 import com.riyadm.wakenudge.ui.theme.rememberInteractionSource
 import com.riyadm.wakenudge.ui.util.Formatters
 import com.riyadm.wakenudge.ui.util.rememberIs24Hour
+
+/** Slim next-alarm banner: a stock-clock style time with one small detail line under it. */
+private val HeroTime = ClockType.Card.copy(fontSize = 30.sp, lineHeight = 32.sp, letterSpacing = (-0.5).sp)
+private val HeroSuffix = ClockType.CardSuffix.copy(fontSize = 15.sp, lineHeight = 18.sp)
+private val HeroButtonPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
 
 @Composable
 fun AlarmsScreen(
@@ -230,9 +225,9 @@ fun AlarmsScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 120.dp,
+                start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 2.dp, bottom = 104.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "health-banner") { healthBanner() }
             item(key = "hero") {
@@ -290,109 +285,111 @@ fun AlarmsScreen(
 @Composable
 private fun NextAlarmHero(state: AlarmsUiState, readiness: NextReadiness?, onResume: () -> Unit, onStartVacation: () -> Unit) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     // A vacation whose resume day has arrived no longer pauses anything, whatever the stored flag still says.
     val vacation = state.settings.vacation.let { it.copy(enabled = it.activeOn(state.now.toLocalDate().toEpochDay())) }
     val is24 = rememberIs24Hour(state.settings.timeFormat)
-    val reduce = rememberReduceMotion()
-    val spin by rememberInfiniteTransition(label = "hero-spin").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(60_000, easing = LinearEasing), RepeatMode.Restart), label = "spin",
-    )
+    val container = if (vacation.enabled) scheme.tertiaryContainer else scheme.primaryContainer
+    val content = if (vacation.enabled) scheme.onTertiaryContainer else scheme.onPrimaryContainer
+    val next = state.next
 
-    HeroCard(
-        color = if (vacation.enabled) scheme.tertiaryContainer else scheme.primaryContainer,
-        modifier = Modifier.animateContentSize(WakeMotion.defaultSpatial()),
+    Surface(
+        color = container,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().animateContentSize(WakeMotion.defaultSpatial()),
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 56.dp, y = (-56).dp)
-                    .size(190.dp)
-                    .rotate(if (reduce) 0f else spin)
-                    .clip(PolygonShape(Blobs.Cookie))
-                    .background((if (vacation.enabled) scheme.tertiary else scheme.primary).copy(alpha = 0.14f)),
-            )
-            Column {
-                val next = state.next
-                when {
-                    vacation.enabled -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.BeachAccess, null, tint = scheme.onTertiaryContainer)
-                            Text(
-                                stringResource(R.string.alarms_vacation_on), style = MaterialTheme.typography.titleLarge,
-                                color = scheme.onTertiaryContainer, modifier = Modifier.padding(start = 12.dp),
-                            )
-                        }
+        Row(
+            Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            when {
+                vacation.enabled -> {
+                    Icon(Icons.Outlined.BeachAccess, null, tint = content, modifier = Modifier.size(22.dp))
+                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                        Text(stringResource(R.string.alarms_vacation_on), style = MaterialTheme.typography.titleSmall, color = content)
                         Text(
                             vacation.resumeEpochDay?.let { stringResource(R.string.alarms_vacation_until, Formatters.dateShort(java.time.LocalDate.ofEpochDay(it))) }
                                 ?: stringResource(R.string.alarms_vacation_indefinite),
-                            style = MaterialTheme.typography.bodyLarge, color = scheme.onTertiaryContainer,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        Button(onClick = onResume, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.alarms_resume)) }
-                    }
-                    next == null -> {
-                        Text(stringResource(R.string.alarms_next_title), style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer)
-                        Text(
-                            stringResource(R.string.alarms_none), style = MaterialTheme.typography.headlineMedium,
-                            color = scheme.onPrimaryContainer, modifier = Modifier.padding(top = 4.dp),
-                        )
-                        Text(
-                            stringResource(R.string.alarms_none_hint), style = MaterialTheme.typography.bodyLarge,
-                            color = scheme.onPrimaryContainer.copy(alpha = 0.8f), modifier = Modifier.padding(top = 8.dp),
+                            style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.85f),
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp),
                         )
                     }
-                    else -> {
-                        val at = next.nextAt!!
-                        val (digits, suffix) = TimeText.parts(at.toLocalTime(), is24)
-                        Text(stringResource(R.string.alarms_next_title), style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer)
+                    TextButton(
+                        onClick = onResume,
+                        contentPadding = HeroButtonPadding,
+                        colors = ButtonDefaults.textButtonColors(contentColor = content),
+                    ) { Text(stringResource(R.string.alarms_resume)) }
+                }
+                next == null -> {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.alarms_next_title), style = MaterialTheme.typography.labelMedium, color = content.copy(alpha = 0.8f))
+                        Text(stringResource(R.string.alarms_none), style = MaterialTheme.typography.titleMedium, color = content)
+                        Text(
+                            stringResource(R.string.alarms_none_hint), style = MaterialTheme.typography.bodySmall,
+                            color = content.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    PauseAllButton(onStartVacation, content)
+                }
+                else -> {
+                    val at = next.nextAt!!
+                    val (digits, suffix) = TimeText.parts(at.toLocalTime(), is24)
+                    // The evening check's answer for this alarm, at any time of day: "Ready", or what to fix.
+                    val check = readiness?.takeIf { it.alarmId == next.alarm.id && it.at == at.toInstant().toEpochMilli() }
+                    Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            AnimatedClockText(digits, ClockType.Card.copy(fontSize = androidx.compose.ui.unit.TextUnit(64f, androidx.compose.ui.unit.TextUnitType.Sp)), color = scheme.onPrimaryContainer)
+                            AnimatedClockText(digits, HeroTime, color = content)
                             if (suffix.isNotEmpty()) {
-                                Text(suffix, style = ClockType.CardSuffix, color = scheme.onPrimaryContainer, modifier = Modifier.padding(start = 6.dp, bottom = 12.dp))
+                                Text(suffix, style = HeroSuffix, color = content, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                            }
+                            if (next.alarm.label.isNotBlank()) {
+                                Text(
+                                    next.alarm.label, style = MaterialTheme.typography.bodyMedium,
+                                    color = content.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 8.dp, bottom = 4.dp),
+                                )
                             }
                         }
                         Text(
-                            Formatters.untilText(context, state.now.toInstant().toEpochMilli(), at.toInstant().toEpochMilli()) +
-                                "  ·  " + Formatters.relativeDay(context, at, state.now),
-                            style = MaterialTheme.typography.titleMedium, color = scheme.onPrimaryContainer,
+                            stringResource(R.string.alarms_next_title) + " · " +
+                                Formatters.untilText(context, state.now.toInstant().toEpochMilli(), at.toInstant().toEpochMilli()) +
+                                " · " + Formatters.relativeDay(context, at, state.now),
+                            style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.85f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        if (next.alarm.label.isNotBlank()) {
-                            Text(
-                                next.alarm.label, style = MaterialTheme.typography.bodyLarge,
-                                color = scheme.onPrimaryContainer.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                        // The evening check's answer for this alarm, at any time of day: "Ready", or what to fix.
-                        readiness?.takeIf { it.alarmId == next.alarm.id && it.at == at.toInstant().toEpochMilli() }?.let { r ->
-                            val problem = r.problem
-                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (check != null) {
+                            val problem = check.problem
+                            Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     if (problem == null) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline, null,
-                                    tint = if (problem == null) scheme.onPrimaryContainer else scheme.error, modifier = Modifier.size(20.dp),
+                                    tint = if (problem == null) content else scheme.error, modifier = Modifier.size(14.dp),
                                 )
                                 Text(
                                     if (problem == null) stringResource(R.string.alarms_ready)
                                     else stringResource(R.string.alarms_problem, com.riyadm.wakenudge.engine.notify.tonightProblemLine(context, problem)),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (problem == null) scheme.onPrimaryContainer else scheme.error,
-                                    modifier = Modifier.padding(start = 8.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (problem == null) content.copy(alpha = 0.85f) else scheme.error,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 4.dp),
                                 )
                             }
                         }
                     }
-                }
-                if (!vacation.enabled) {
-                    TextButton(onClick = onStartVacation, modifier = Modifier.padding(top = 8.dp)) {
-                        Icon(Icons.Outlined.BeachAccess, null, Modifier.size(18.dp))
-                        Text(stringResource(R.string.alarms_pause_all), Modifier.padding(start = 8.dp))
-                    }
+                    PauseAllButton(onStartVacation, content)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun PauseAllButton(onClick: () -> Unit, contentColor: androidx.compose.ui.graphics.Color) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = HeroButtonPadding,
+        colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
+    ) { Text(stringResource(R.string.alarms_pause_all), style = MaterialTheme.typography.labelMedium) }
 }
 
 /** Shown once to someone who had alarms before levels existed; a new install meets them in onboarding instead. */

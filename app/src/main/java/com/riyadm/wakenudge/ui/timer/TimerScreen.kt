@@ -2,12 +2,10 @@ package com.riyadm.wakenudge.ui.timer
 
 import androidx.compose.ui.platform.LocalResources
 import com.riyadm.wakenudge.ui.util.spokenDuration
+import com.riyadm.wakenudge.ui.util.rememberIs24Hour
 import com.riyadm.wakenudge.ui.components.ConfirmDialog
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -29,15 +26,18 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -46,7 +46,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -57,13 +56,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.riyadm.wakenudge.R
@@ -71,19 +71,25 @@ import com.riyadm.wakenudge.core.TimeText
 import com.riyadm.wakenudge.domain.model.CountdownTimer
 import com.riyadm.wakenudge.domain.model.TimerState
 import com.riyadm.wakenudge.ui.components.AnimatedClockText
-import com.riyadm.wakenudge.ui.components.WavyCircularProgress
 import com.riyadm.wakenudge.ui.components.topLevelInsets
 import com.riyadm.wakenudge.ui.theme.Blobs
 import com.riyadm.wakenudge.ui.theme.ClockType
 import com.riyadm.wakenudge.ui.theme.LocalWakeHaptics
 import com.riyadm.wakenudge.ui.theme.PolygonShape
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 
 private val Presets = listOf(1, 3, 5, 10, 15, 30, 45, 60)
 
+/** Compact list-row readout: the stock-clock look, so several timers fit on one screen. */
+private val TimerReadout = ClockType.Readout.copy(fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-1).sp)
+
 @Composable
 fun TimerScreen(modifier: Modifier = Modifier, viewModel: TimerViewModel = hiltViewModel()) {
     val timers by viewModel.timers.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val is24 = rememberIs24Hour(settings.timeFormat)
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var creating by remember { mutableStateOf(false) }
     // A timer that is counting (or paused part-way) is asked about before it goes: Delete sits right under Pause.
@@ -120,8 +126,8 @@ fun TimerScreen(modifier: Modifier = Modifier, viewModel: TimerViewModel = hiltV
         }
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 2.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (list.isEmpty()) {
                 item {
@@ -144,7 +150,7 @@ fun TimerScreen(modifier: Modifier = Modifier, viewModel: TimerViewModel = hiltV
             }
             items(list, key = { it.id }) { timer ->
                 TimerCard(
-                    timer = timer, now = now,
+                    timer = timer, now = now, is24 = is24,
                     onStart = { viewModel.start(timer.id) },
                     onPause = { viewModel.pause(timer.id) },
                     onReset = { viewModel.reset(timer.id) },
@@ -178,6 +184,7 @@ fun TimerScreen(modifier: Modifier = Modifier, viewModel: TimerViewModel = hiltV
 private fun TimerCard(
     timer: CountdownTimer,
     now: Long,
+    is24: Boolean,
     onStart: () -> Unit,
     onPause: () -> Unit,
     onReset: () -> Unit,
@@ -188,7 +195,8 @@ private fun TimerCard(
     val scheme = MaterialTheme.colorScheme
     val remaining = timer.remainingAt(now)
     val running = timer.state == TimerState.RUNNING
-    val progress = if (timer.durationMs > 0) remaining.toFloat() / timer.durationMs else 0f
+    val paused = timer.state == TimerState.PAUSED
+    val ringing = timer.state == TimerState.RINGING
     // Ceil to whole seconds so the display reads 00:01 until the very moment the timer is done.
     val shown = ((remaining + 999) / 1000) * 1000
     val resources = LocalResources.current
@@ -196,34 +204,106 @@ private fun TimerCard(
     // Never started (or reset): the button starts it; "Resume" would be odd for a timer that has not run yet.
     val fresh = !running && remaining >= timer.durationMs
 
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(36.dp), color = if (running) scheme.primaryContainer else scheme.surfaceContainerHigh) {
-        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(contentAlignment = Alignment.Center) {
-                WavyCircularProgress(progress = progress, size = 240.dp, color = if (running) scheme.primary else scheme.outline, trackColor = scheme.surface.copy(alpha = 0.5f), animate = running)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AnimatedClockText(TimeText.clockDuration(shown), ClockType.Readout.copy(fontSize = androidx.compose.ui.unit.TextUnit(52f, androidx.compose.ui.unit.TextUnitType.Sp)), spokenText = spoken)
-                    if (timer.label.isNotBlank()) Text(timer.label, style = MaterialTheme.typography.titleMedium, color = scheme.onSurfaceVariant)
+    val container = when {
+        ringing -> scheme.errorContainer
+        running -> scheme.primaryContainer
+        else -> scheme.surfaceContainerHigh
+    }
+    val timeColor = when {
+        ringing -> scheme.onErrorContainer
+        running -> scheme.onPrimaryContainer
+        else -> scheme.onSurface
+    }
+    val detailColor = when {
+        ringing -> scheme.onErrorContainer
+        running -> scheme.onPrimaryContainer.copy(alpha = 0.8f)
+        else -> scheme.onSurfaceVariant
+    }
+    val endText = if (running && timer.endsAtMillis > 0) {
+        TimeText.format(Instant.ofEpochMilli(timer.endsAtMillis).atZone(ZoneId.systemDefault()).toLocalTime(), is24)
+    } else null
+    val statusText = when {
+        ringing -> stringResource(R.string.ring_timer_done)
+        paused -> stringResource(R.string.notif_timer_paused, TimeText.clockDuration(shown))
+        else -> endText
+    }
+
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = container) {
+        Row(
+            Modifier.padding(start = 14.dp, end = 2.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    AnimatedClockText(TimeText.clockDuration(shown), TimerReadout, color = timeColor, spokenText = spoken)
+                    if (timer.label.isNotBlank()) {
+                        Text(
+                            timer.label, style = MaterialTheme.typography.bodyMedium, color = detailColor,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 8.dp, bottom = 4.dp).weight(1f, fill = false),
+                        )
+                    }
+                }
+                if (statusText != null) {
+                    Row(Modifier.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (endText != null) {
+                            Icon(Icons.Outlined.Schedule, null, tint = detailColor, modifier = Modifier.size(13.dp))
+                        }
+                        Text(
+                            text = statusText,
+                            style = if (ringing) MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.bodySmall,
+                            color = detailColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = if (endText != null) 4.dp else 0.dp),
+                        )
+                    }
                 }
             }
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = onReset, modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.Replay, stringResource(R.string.action_reset)) }
-                FilledIconButton(onClick = if (running) onPause else onStart, modifier = Modifier.size(80.dp), shape = PolygonShape(Blobs.Cookie)) {
-                    Icon(
-                        if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        stringResource(if (running) R.string.action_pause else if (fresh) R.string.action_start else R.string.action_resume),
-                        Modifier.size(36.dp),
-                    )
-                }
-                // A pill that grows with the font, and says "Add 1 minute" to a screen reader instead of "+1:00".
-                val addMinute = stringResource(R.string.cd_add_minute)
-                FilledTonalButton(onClick = onAddMinute, modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = addMinute }) {
-                    Text(stringResource(R.string.action_add_minute), style = MaterialTheme.typography.labelLarge)
-                }
+            FilledTonalIconButton(
+                onClick = if (running) onPause else onStart,
+                modifier = Modifier.size(48.dp),
+                colors = if (ringing) {
+                    IconButtonDefaults.filledTonalIconButtonColors(containerColor = scheme.error, contentColor = scheme.onError)
+                } else {
+                    IconButtonDefaults.filledTonalIconButtonColors()
+                },
+            ) {
+                Icon(
+                    if (running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    stringResource(if (running) R.string.action_pause else if (fresh) R.string.action_start else R.string.action_resume),
+                    Modifier.size(26.dp),
+                )
             }
-            TextButton(onClick = onDelete) {
-                Icon(Icons.Outlined.Delete, null, Modifier.padding(end = 8.dp))
-                Text(stringResource(R.string.action_delete))
-            }
+            TimerMenu(onReset = onReset, onAddMinute = onAddMinute, onDelete = onDelete)
+        }
+    }
+}
+
+@Composable
+private fun TimerMenu(onReset: () -> Unit, onAddMinute: () -> Unit, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.cd_more_options)) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_reset)) },
+                leadingIcon = { Icon(Icons.Outlined.Replay, null) },
+                onClick = { open = false; onReset() },
+            )
+            // Says "Add 1 minute" to a screen reader instead of "+1:00".
+            val addMinute = stringResource(R.string.cd_add_minute)
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_add_minute)) },
+                leadingIcon = { Icon(Icons.Filled.Add, null) },
+                onClick = { open = false; onAddMinute() },
+                modifier = Modifier.semantics { contentDescription = addMinute },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_delete)) },
+                leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                onClick = { open = false; onDelete() },
+            )
         }
     }
 }

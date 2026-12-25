@@ -138,6 +138,17 @@
     <string name="picker_minute">Minute</string>
     <string name="picker_am_pm">AM or PM</string>
     <string name="picker_type_time">Type time</string>
+    <!-- P12: editor time-card mode switcher -->
+    <string name="time_mode_scroll">Scroll</string>
+    <string name="time_mode_dial">Dial</string>
+    <string name="time_mode_type">Type</string>
+    <string name="dial_description">Clock dial</string>
+    <string name="dial_hour_hand">Hour</string>
+    <string name="dial_minute_hand">Minute</string>
+    <string name="dial_hour_up">Hour up</string>
+    <string name="dial_hour_down">Hour down</string>
+    <string name="dial_minute_up">Minute up</string>
+    <string name="dial_minute_down">Minute down</string>
     <string name="lock_banner_title">Protected against late changes</string>
     <string name="lock_banner_body">This alarm is about to ring, so editing is locked for %1$s more. This stops half-asleep switch-offs.</string>
     <string name="lock_banner_body_ringing">This alarm is ringing or snoozed, so it can\'t be changed until the ring is over.</string>

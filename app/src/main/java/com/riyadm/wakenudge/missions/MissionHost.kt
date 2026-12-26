@@ -80,6 +80,7 @@ import com.riyadm.wakenudge.missions.sensors.ShakeMission
 import com.riyadm.wakenudge.missions.sensors.SquatsMission
 import com.riyadm.wakenudge.missions.sensors.StepsMission
 import com.riyadm.wakenudge.missions.typing.TypingMission
+import com.riyadm.wakenudge.missions.ui.KeepScreenOn
 import com.riyadm.wakenudge.missions.ui.MissionButton
 import com.riyadm.wakenudge.missions.ui.MissionButtonKind
 import com.riyadm.wakenudge.missions.ui.MissionNotice
@@ -121,6 +122,8 @@ fun MissionHost(
     backup: MissionBackup? = null,
     onComplete: () -> Unit,
 ) {
+    // Real ring and preview alike: the phone's screen timeout must never interrupt a mission.
+    KeepScreenOn()
     val total = missions.size
     val latestOnProgress by rememberUpdatedState(onProgress)
     val latestOnComplete by rememberUpdatedState(onComplete)
@@ -216,6 +219,7 @@ fun MissionPreview(config: MissionConfig, onClose: () -> Unit) {
  */
 @Composable
 fun MissionSetup(config: MissionConfig, onSaved: (MissionConfig) -> Unit, onCancel: () -> Unit) {
+    KeepScreenOn()
     when (config.type) {
         MissionType.QR_BARCODE -> QrSetup(config, onSaved, onCancel)
         MissionType.NFC -> NfcSetup(config, onSaved, onCancel)
